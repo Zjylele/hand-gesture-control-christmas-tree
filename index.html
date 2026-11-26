@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>A special gift for you, Merry Christmas!</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <script type="importmap">
+      {
+        "imports": {
+          "react": "https://esm.sh/react@^19.2.3",
+          "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
+          "react/": "https://esm.sh/react@^19.2.3/",
+          "zustand": "https://esm.sh/zustand@^5.0.9",
+          "three": "https://esm.sh/three@^0.182.0",
+          "@react-three/fiber": "https://esm.sh/@react-three/fiber@^9.4.2",
+          "@react-three/postprocessing": "https://esm.sh/@react-three/postprocessing@^3.0.4",
+          "@react-three/drei": "https://esm.sh/@react-three/drei@^10.7.7",
+          "postprocessing": "https://esm.sh/postprocessing@^6.38.2",
+          "@mediapipe/tasks-vision": "https://esm.sh/@mediapipe/tasks-vision@0.10.3"
+        }
+      }
+    </script>
+    <link rel="stylesheet" href="/index.css" />
+  </head>
+  <body>
+    <audio
+      id="bgm"
+      src="/static/music/Christmas_List.m4a"
+      autoplay
+      loop
+    ></audio>
+    <div id="root"></div>
+    <script>
+      // Attempt autoplay; retry on first user interaction if blocked by policy.
+      (function () {
+        var audio = document.getElementById("bgm");
+        if (!audio) return;
+        audio.volume = 0.2;
+        var tryPlay = function () {
+          var p = audio.play();
+          if (p && typeof p.catch === "function") {
+            p.catch(function () {});
+          }
+        };
+        document.addEventListener("DOMContentLoaded", tryPlay, { once: true });
+        window.addEventListener("pointerdown", tryPlay, { once: true });
+        window.addEventListener("keydown", tryPlay, { once: true });
+      })();
+    </script>
+    <script type="module" src="/index.tsx"></script>
+  </body>
+</html>

@@ -275,6 +275,7 @@ const CameraRig: React.FC = () => {
       if (
         isCameraEnabled &&
         store.isHandDetected &&
+        !useStore.getState().photoFlow &&
         gestureTargetX !== null &&
         gestureTargetY !== null
       ) {

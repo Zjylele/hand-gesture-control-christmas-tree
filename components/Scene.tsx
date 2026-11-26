@@ -1,5 +1,5 @@
-import React from 'react';
-import { Canvas } from '@react-three/fiber';
+import React, { Suspense, useRef } from 'react';
+import { Canvas, useFrame } from '@react-three/fiber';
 import { Environment, PerspectiveCamera } from '@react-three/drei';
 import { Bloom, EffectComposer, Vignette, ToneMapping } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
@@ -7,13 +7,33 @@ import ChristmasTree from './TreeSystem';
 import WishSystem from './WishSystem';
 import Snow from './Snow';
 import CameraRig from './CameraRig';
+import { useStore } from '../store';
 import { COLORS } from '../constants';
 
+function RenderStats() {
+  const sample = useRef({ seconds: 0, frames: 0 });
+  useFrame(({ gl }, delta) => {
+    sample.current.seconds += delta;
+    sample.current.frames++;
+    if (sample.current.seconds < 2) return;
+    useStore.setState({
+      renderStats: {
+        fps: Math.round(sample.current.frames / sample.current.seconds),
+        textures: gl.info.memory.textures,
+      },
+    });
+    sample.current = { seconds: 0, frames: 0 };
+  });
+  return null;
+}
+
 const Scene: React.FC = () => {
+  const showStats = useStore((state) => state.showStats);
+  const economy = useStore((state) => state.economyGraphics);
   return (
     <Canvas
       shadows
-      dpr={[1, 2]}
+      dpr={economy ? 1 : [1, 2]}
       gl={{ 
         antialias: false, 
         powerPreference: "high-performance",
@@ -55,9 +75,10 @@ const Scene: React.FC = () => {
       </group>
       
       <Snow />
+      {showStats && <RenderStats />}
 
       {/* Post Processing */}
-      <EffectComposer disableNormalPass>
+      {!economy && <EffectComposer enableNormalPass={false}>
         {/* Cinematic Bloom */}
         <Bloom 
             luminanceThreshold={0.2} 
@@ -68,9 +89,9 @@ const Scene: React.FC = () => {
         />
         <Vignette eskil={false} offset={0.1} darkness={1.0} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-      </EffectComposer>
+      </EffectComposer>}
       
-      <Environment preset="city" />
+      <Suspense fallback={null}><Environment preset="city" /></Suspense>
     </Canvas>
   );
 };

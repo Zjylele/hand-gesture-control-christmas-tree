@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { Suspense, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import Foliage from './Foliage';
@@ -14,7 +14,11 @@ const ChristmasTree: React.FC = () => {
   const groupRef = useRef<THREE.Group>(null);
   const morphProgress = useStore(state => state.morphProgress);
   
-  useFrame(() => {
+  useFrame((_, dt) => {
+    const state = useStore.getState();
+    if (state.photoFlow && !state.isHandDetected && state.morphProgress > 0.001) {
+      state.setMorphProgress(state.morphProgress * Math.exp(-5 * dt));
+    }
     if (groupRef.current) {
       // Map morphProgress (0 = Open/Scattered, 1 = Closed/Tree) to Scale
       // Open Hand (0) -> Scale 3x
@@ -34,7 +38,7 @@ const ChristmasTree: React.FC = () => {
       <Foliage />
       <Ornaments />
       <Gifts />
-      <Polaroids />
+      <Suspense fallback={null}><Polaroids /></Suspense>
       {morphProgress > 0.6 && <BaseRings />}
       <Ribbon />
       <Star />

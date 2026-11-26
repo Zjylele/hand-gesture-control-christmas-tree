@@ -193,3 +193,42 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Photo flow
+
+Run `npm ci` and `npm run dev`, then open `http://127.0.0.1:5173/`.
+Upload JPG, PNG, or WebP images using **Upload Photos**. Each upload
+replaces the previous batch. Configured static images remain available.
+Settings offers 24, 48, 80, and 120 image limits for the next upload, plus
+flow speed, card size, gesture sensitivity, and a low-graphics mode.
+
+- Choose **Tree** to gather the photos around the tree or **Photo flow**
+  to send them drifting toward the camera. Move the mouse to steer and click
+  a card to focus it. Use **Close photo** to return it to the moving photos.
+- With a camera enabled, open your hand to enter the flow and close your
+  fist to gather the tree. Move your palm to steer. Aim with your index
+  finger and pinch once to focus a card. Pinch again to release it.
+- Camera use requires a secure context (localhost or HTTPS) and access to
+  the MediaPipe model and WASM endpoints. Mouse controls always remain available.
+
+### Local verification
+
+Browser smoke testing covered uploading, entering Photo flow, clicking a
+photo, closing the focus view, clearing uploads, and returning to Tree mode.
+
+A single Windows browser run used a 1758 × 1094 CSS-pixel viewport, DPR 1.25,
+standard graphics, and local synthetic 320 × 240 PNGs with the camera off.
+The in-app statistics showed these short-window samples:
+
+| Uploaded photos | FPS | Renderer textures |
+| ---: | ---: | ---: |
+| 24 | 163 | 46 |
+| 48 | 159 | 70 |
+| 80 | 152 | 102 |
+| 120 | 146 | 142 |
+| After clearing | 165 | 22 |
+
+The texture count returned to the scene baseline after batch replacement
+and clearing. These samples describe this browser run. Physical-camera
+gesture accuracy, permission-denial behavior, high-resolution image
+performance, and cross-device compatibility remain unverified.

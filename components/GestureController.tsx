@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 import { useStore } from '../store';
+import { photoGesture } from '../utils/photoGesture';
 import { TreeMorphState } from '../types';
 
 const GestureController: React.FC = () => {
+  const aimRef = useRef<HTMLSpanElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   
   // Use atomic selectors
@@ -18,6 +20,11 @@ const GestureController: React.FC = () => {
   const landmarkerRef = useRef<HandLandmarker | null>(null);
 
   // --- Stabilization Refs ---
+  const pinched = useRef(false);
+  const lastPinch = useRef(0);
+  const lastVideoTime = useRef(-1);
+  const lastInference = useRef(0);
+  const lastPalm = useRef<{ x: number; y: number; time: number } | null>(null);
   const openCount = useRef(0);
   const closedCount = useRef(0);
   const stableIsOpen = useRef(true); 
@@ -29,50 +36,66 @@ const GestureController: React.FC = () => {
   useEffect(() => {
     if (!isCameraEnabled) return;
 
-    const initMediaPipe = async () => {
-      const vision = await FilesetResolver.forVisionTasks(
-        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm"
-      );
-      
-      const landmarker = await HandLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: `https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`,
-          delegate: "GPU"
-        },
-        runningMode: "VIDEO",
-        numHands: 2
-      });
-      
-      landmarkerRef.current = landmarker;
-      setIsLoaded(true);
-      startWebcam();
-    };
+    let cancelled = false;
+    const video = videoRef.current;
+    if (!video) return;
 
-    initMediaPipe();
+    const initialize = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: 640, height: 480 },
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        video.srcObject = stream;
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm",
+        );
+        if (cancelled) return;
+        const landmarker = await HandLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+          },
+          runningMode: "VIDEO",
+          numHands: 1,
+          minHandDetectionConfidence: 0.6,
+          minTrackingConfidence: 0.6,
+        });
+        if (cancelled) {
+          landmarker.close();
+          return;
+        }
+        landmarkerRef.current = landmarker;
+        setIsLoaded(true);
+        requestRef.current = requestAnimationFrame(predictWebcam);
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Camera initialization failed", error);
+          useStore.getState().setCameraEnabled(false);
+        }
+      }
+    };
+    void initialize();
 
     return () => {
-      // Cleanup
-      if (videoRef.current && videoRef.current.srcObject) {
-        const stream = videoRef.current.srcObject as MediaStream;
-        stream.getTracks().forEach(track => track.stop());
-      }
+      cancelled = true;
       cancelAnimationFrame(requestRef.current);
+      (video.srcObject as MediaStream | null)?.getTracks().forEach((track) => track.stop());
+      video.srcObject = null;
+      landmarkerRef.current?.close();
+      landmarkerRef.current = null;
+      photoGesture.active = false;
+      prevHandDetected.current = false;
+      lastPalm.current = null;
+      lastVideoTime.current = -1;
+      pinched.current = false;
+      setHandDetected(false);
+      setGestureTarget(null, null);
+      setIsLoaded(false);
     };
   }, [isCameraEnabled]);
-
-  const startWebcam = async () => {
-    if (!videoRef.current) return;
-    
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ 
-        video: { width: 640, height: 480 } 
-      });
-      videoRef.current.srcObject = stream;
-      videoRef.current.addEventListener('loadeddata', predictWebcam);
-    } catch (err) {
-      console.error("Error accessing webcam:", err);
-    }
-  };
 
   const predictWebcam = () => {
     if (!landmarkerRef.current || !videoRef.current) return;
@@ -80,7 +103,11 @@ const GestureController: React.FC = () => {
     const startTimeMs = performance.now();
     
     // Detect only if video is playing
-    if (videoRef.current.currentTime > 0) {
+    const video = videoRef.current;
+    if (video.readyState >= 2 && video.currentTime !== lastVideoTime.current &&
+        startTimeMs - lastInference.current >= 32) {
+        lastVideoTime.current = video.currentTime;
+        lastInference.current = startTimeMs;
         const results = landmarkerRef.current.detectForVideo(videoRef.current, startTimeMs);
         
         let handProcessed = false;
@@ -100,7 +127,40 @@ const GestureController: React.FC = () => {
             );
 
             // Distance Cutoff
-            if (palmScale >= 0.15) {
+            if (palmScale >= 0.04) {
+                const palm = { x: 0, y: 0, time: startTimeMs };
+                for (const i of [0, 5, 9, 13, 17]) {
+                  palm.x += hand[i].x / 5;
+                  palm.y += hand[i].y / 5;
+                }
+                const previous = lastPalm.current;
+                const dt = previous ? Math.max(0.016, (palm.time - previous.time) / 1000) : 1;
+                const velocity = (delta: number) => {
+                  const rate = delta / dt * useStore.getState().gestureSensitivity;
+                  return Math.abs(rate) < 0.04 ? 0 : Math.max(-1, Math.min(1, rate));
+                };
+                photoGesture.vx = previous ? velocity(previous.x - palm.x) : 0;
+                photoGesture.vy = previous ? velocity(previous.y - palm.y) : 0;
+                photoGesture.x = 1 - 2 * hand[8].x;
+                photoGesture.y = 1 - 2 * hand[8].y;
+                photoGesture.active = true;
+                if (aimRef.current) {
+                  aimRef.current.style.display = useStore.getState().photoFlow ? "block" : "none";
+                  aimRef.current.style.left = `${(1 - hand[8].x) * 100}%`;
+                  aimRef.current.style.top = `${hand[8].y * 100}%`;
+                }
+                lastPalm.current = palm;
+                const pinchDistance = Math.hypot(hand[4].x - hand[8].x, hand[4].y - hand[8].y) / palmScale;
+                if (pinchDistance < 0.28 && !pinched.current) {
+                  pinched.current = true;
+                  if (startTimeMs - lastPinch.current > 350) {
+                    photoGesture.confirm++;
+                    lastPinch.current = startTimeMs;
+                  }
+                } else if (pinchDistance > 0.48) {
+                  pinched.current = false;
+                }
+
                 handProcessed = true;
                 
                 if (!prevHandDetected.current) {
@@ -149,7 +209,7 @@ const GestureController: React.FC = () => {
                     speed = Math.sqrt(dx*dx + dy*dy + dz*dz);
                 }
 
-                if (speed < 0.08) { 
+                if (speed < 0.08 && !pinched.current && (rawIsOpen || opennessRatio < 1.35)) {
                     if (rawIsOpen) {
                         openCount.current++;
                         closedCount.current = 0;
@@ -161,7 +221,18 @@ const GestureController: React.FC = () => {
                     else if (closedCount.current >= 6) stableIsOpen.current = false;
                 }
 
+                const state = useStore.getState();
+                if (state.focusedPhoto || pinched.current) {
+                  prevWrist.current = { ...wrist };
+                  requestRef.current = requestAnimationFrame(predictWebcam);
+                  return;
+                }
                 const targetMorph = stableIsOpen.current ? 0 : 1;
+                if (state.photoFlow !== stableIsOpen.current) {
+                  state.setPhotoFlow(stableIsOpen.current);
+                  state.setGestureTarget(null, null);
+                }
+                currentMorphRef.current = state.morphProgress;
                 currentMorphRef.current += (targetMorph - currentMorphRef.current) * 0.08;
                 setMorphProgress(currentMorphRef.current);
                 setTreeState(currentMorphRef.current > 0.5 ? TreeMorphState.TREE_SHAPE : TreeMorphState.SCATTERED);
@@ -171,7 +242,7 @@ const GestureController: React.FC = () => {
                 // Instead of mapping Hand X directly to Angle X (which causes snaps),
                 // We add the *change* in Hand X to the current Angle.
                 
-                if (prevWrist.current) {
+                if (prevWrist.current && !stableIsOpen.current) {
                     const dx = wrist.x - prevWrist.current.x;
                     const dy = wrist.y - prevWrist.current.y;
                     
@@ -208,6 +279,10 @@ const GestureController: React.FC = () => {
             }
             // Reset velocity tracking so we don't jump when hand returns
             prevWrist.current = null;
+            lastPalm.current = null;
+            pinched.current = false;
+            photoGesture.active = false;
+            if (aimRef.current) aimRef.current.style.display = "none";
         }
     }
 
@@ -215,12 +290,17 @@ const GestureController: React.FC = () => {
   };
 
   return (
+    <>
+    {isCameraEnabled && <span ref={aimRef} aria-hidden="true"
+      className="pointer-events-none fixed z-30 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-amber-300"
+      style={{ display: "none" }} />}
     <div 
         id="webcam-container" 
         style={{ display: isCameraEnabled && isLoaded ? 'block' : 'none' }}
     >
         <video ref={videoRef} autoPlay playsInline muted />
     </div>
+    </>
   );
 };
 

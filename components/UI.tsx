@@ -3,7 +3,7 @@ import { useStore } from "../store";
 import { TreeMorphState } from "../types";
 import GestureController from "./GestureController";
 import { saveWish } from "../utils/wishes";
-import { STATIC_PHOTO_FILES, TREE_CONFIG } from "../constants";
+import { STATIC_PHOTO_FILES } from "../constants";
 import { compressImageFile } from "../utils/photoUpload";
 
 const UI: React.FC = () => {
@@ -14,6 +14,18 @@ const UI: React.FC = () => {
     isFlyingWish,
     morphProgress,
     treeState,
+    photoFlow,
+    photoLimit,
+    photoSpeed,
+    photoSize,
+    gestureSensitivity,
+    economyGraphics,
+    showStats,
+    renderStats,
+    focusedPhoto,
+    setPhotoFlow,
+    focusPhoto,
+    isHandDetected,
     startRide,
     exitRide,
     uploadedPhotoUrls,
@@ -22,6 +34,7 @@ const UI: React.FC = () => {
     toggleLanguage,
   } = useStore((state) => state);
 
+  const uploadGeneration = useRef(0);
   const [wishText, setWishText] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isStaticPhotoMode = STATIC_PHOTO_FILES.length > 0;
@@ -67,30 +80,48 @@ const UI: React.FC = () => {
   const handlePhotoUpload = async (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
-    const files = Array.from(event.target.files ?? []);
+    const files = Array.from(event.target.files ?? [])
+      .filter((file) => ["image/jpeg", "image/png", "image/webp"].includes(file.type));
+    event.target.value = "";
+    const generation = ++uploadGeneration.current;
     if (files.length === 0) return;
 
-    const limitedFiles = files.slice(0, TREE_CONFIG.polaroidCount);
+    const limitedFiles = files.slice(0, photoLimit);
     const compressed = await Promise.all(
       limitedFiles.map(async (file) => {
         try {
           return await compressImageFile(file, 2048);
         } catch {
-          return file;
+          return null;
         }
       })
     );
-    const urls = compressed.map((blob) => URL.createObjectURL(blob));
-
-    uploadedPhotoUrls.forEach((url) => URL.revokeObjectURL(url));
+    if (generation !== uploadGeneration.current) return;
+    const urls = compressed.filter((blob) => blob !== null).map((blob) => URL.createObjectURL(blob));
+    if (urls.length === 0) return;
+    const previous = useStore.getState().uploadedPhotoUrls;
     setUploadedPhotoUrls(urls);
-
-    event.target.value = "";
+    focusPhoto(null);
+    previous.forEach((url) => URL.revokeObjectURL(url));
   };
 
   const handleClearPhotos = () => {
-    uploadedPhotoUrls.forEach((url) => URL.revokeObjectURL(url));
+    uploadGeneration.current++;
+    const previous = useStore.getState().uploadedPhotoUrls;
     setUploadedPhotoUrls([]);
+    focusPhoto(null);
+    previous.forEach((url) => URL.revokeObjectURL(url));
+  };
+
+  const selectScene = (flow: boolean) => {
+    const state = useStore.getState();
+    setPhotoFlow(flow);
+    if (flow) {
+      state.setTreeState(TreeMorphState.SCATTERED);
+      state.setGestureTarget(null, null);
+    } else if (state.treeState === TreeMorphState.SCATTERED) {
+      state.assembleTree();
+    }
   };
 
   // Show Ride button when tree is mostly formed (> 0.8)
@@ -106,6 +137,60 @@ const UI: React.FC = () => {
   return (
     <>
       <GestureController />
+      {!isRideMode && (
+        <div className="fixed bottom-5 left-5 z-40 flex flex-wrap items-center gap-2 text-sm text-white">
+          <button type="button" className="rounded bg-black/70 px-3 py-2"
+            aria-pressed={!photoFlow} onClick={() => selectScene(false)}>
+            {isZh ? "圣诞树" : "Tree"}
+          </button>
+          <button type="button" className="rounded bg-black/70 px-3 py-2"
+            aria-pressed={photoFlow} onClick={() => selectScene(true)}>
+            {isZh ? "照片流" : "Photo flow"}
+          </button>
+          <details className="relative rounded bg-black/70 px-3 py-2">
+            <summary className="cursor-pointer">{isZh ? "设置" : "Settings"}</summary>
+            <div className="absolute bottom-full left-0 mb-2 grid w-52 gap-3 rounded bg-black/90 p-3">
+              <label className="flex justify-between gap-2">{isZh ? "上传上限" : "Upload limit"}
+                <select className="bg-black" value={photoLimit}
+                  onChange={(event) => useStore.setState({ photoLimit: Number(event.target.value) })}>
+                  {[24, 48, 80, 120].map((count) => <option key={count}>{count}</option>)}
+                </select>
+              </label>
+              {([
+                ["photoSpeed", isZh ? "照片速度" : "Flow speed", photoSpeed],
+                ["photoSize", isZh ? "照片大小" : "Card size", photoSize],
+                ["gestureSensitivity", isZh ? "手势灵敏度" : "Hand sensitivity", gestureSensitivity],
+              ] as const).map(([key, label, value]) => (
+                <label key={key} className="grid gap-1">{label}
+                  <input type="range" min={0.5} max={2} step={0.1} value={value}
+                    onChange={(event) => useStore.setState({ [key]: Number(event.target.value) })} />
+                </label>
+              ))}
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={economyGraphics}
+                  onChange={(event) => useStore.setState({ economyGraphics: event.target.checked })} />
+                {isZh ? "低负载画质" : "Low graphics"}
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={showStats}
+                  onChange={(event) => useStore.setState({ showStats: event.target.checked, renderStats: null })} />
+                {isZh ? "渲染统计" : "Render statistics"}
+              </label>
+            </div>
+          </details>
+          {showStats && renderStats && <output className="rounded bg-black/70 px-3 py-2">
+            {renderStats.fps} FPS · {renderStats.textures} {isZh ? "纹理" : "textures"}
+          </output>}
+          {focusedPhoto && (
+            <button type="button" className="rounded bg-black/70 px-3 py-2" onClick={() => focusPhoto(null)}>
+              {isZh ? "退出聚焦" : "Close photo"}
+            </button>
+          )}
+          {isCameraEnabled && <span role="status" className="rounded bg-black/70 px-3 py-2">
+            {isHandDetected ? (isZh ? "已识别手部" : "Hand detected") : (isZh ? "等待手部" : "Waiting for hand")}
+          </span>}
+        </div>
+      )}
 
       {/* Main UI Layer */}
       <div className="absolute inset-0 pointer-events-none p-6 md:p-10 z-10 flex flex-col justify-between">
@@ -173,12 +258,12 @@ const UI: React.FC = () => {
 
           {/* Top Right Controls (Start/Exit Ride) */}
           <div className="pointer-events-auto flex flex-col items-end gap-2">
-            {!isStaticPhotoMode && (
+            {(
               <>
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp"
                   multiple
                   onChange={handlePhotoUpload}
                   className="hidden"
@@ -192,7 +277,7 @@ const UI: React.FC = () => {
                       {copy.uploadPhotos}
                     </span>
                     <div className="text-white/50 text-[8px] tracking-[0.2em] font-bold uppercase">
-                      {uploadedPhotoUrls.length}/{TREE_CONFIG.polaroidCount}
+                      {uploadedPhotoUrls.length}/{photoLimit}
                     </div>
                   </button>
                   {uploadedPhotoUrls.length > 0 && (

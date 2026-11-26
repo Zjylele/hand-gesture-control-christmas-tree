@@ -3,6 +3,17 @@ import { TreeMorphState } from './types';
 
 interface AppState {
   treeState: TreeMorphState;
+  photoFlow: boolean;
+  photoLimit: number;
+  photoSpeed: number;
+  photoSize: number;
+  gestureSensitivity: number;
+  economyGraphics: boolean;
+  showStats: boolean;
+  renderStats: { fps: number; textures: number } | null;
+  focusedPhoto: string | null;
+  setPhotoFlow: (enabled: boolean) => void;
+  focusPhoto: (id: string | null) => void;
   morphProgress: number; // 0 to 1
   ribbonProgress: number; // 0 to 1
   starProgress: number; // 0 to 1
@@ -46,6 +57,17 @@ interface AppState {
 
 export const useStore = create<AppState>((set, get) => ({
   treeState: TreeMorphState.SCATTERED,
+  photoFlow: false,
+  photoLimit: 24,
+  photoSpeed: 1,
+  photoSize: 1,
+  gestureSensitivity: 1,
+  economyGraphics: false,
+  showStats: false,
+  renderStats: null,
+  focusedPhoto: null,
+  setPhotoFlow: (photoFlow) => set({ photoFlow, focusedPhoto: null }),
+  focusPhoto: (focusedPhoto) => set({ focusedPhoto }),
   morphProgress: 0,
   ribbonProgress: 0,
   starProgress: 0,
@@ -81,6 +103,8 @@ export const useStore = create<AppState>((set, get) => ({
   }),
 
   resetExperience: () => set({
+    photoFlow: false,
+    focusedPhoto: null,
     treeState: TreeMorphState.SCATTERED,
     morphProgress: 0,
     ribbonProgress: 0,
@@ -104,6 +128,8 @@ export const useStore = create<AppState>((set, get) => ({
     
     set({ 
       treeState: TreeMorphState.RIDE_RIBBON,
+      photoFlow: false,
+      focusedPhoto: null,
       ribbonProgress: 0,
       isCameraEnabled: false,
       isHandDetected: false,

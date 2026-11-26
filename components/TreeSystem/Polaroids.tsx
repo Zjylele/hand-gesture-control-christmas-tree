@@ -1,10 +1,11 @@
-import React, { useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
-import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { getRandomSpherePoint } from "../../utils/geometry";
 import { TREE_CONFIG, COLORS, STATIC_PHOTO_FILES } from "../../constants";
 import { useStore } from "../../store";
+
+import { photoGesture } from "../../utils/photoGesture";
 
 const buildPhotoUrl = (filename: string): string => {
   const base = import.meta.env.BASE_URL || "/";
@@ -29,8 +30,12 @@ const PolaroidFrame: React.FC<{
   const borderBottom = height * 0.25; // Classic thick bottom
 
   // Inner photo dimensions
-  const photoW = width - borderSide * 2;
-  const photoH = height - (borderTop + borderBottom);
+  const maxWidth = width - borderSide * 2;
+  const maxHeight = height - borderTop - borderBottom;
+  const image = texture?.image as HTMLImageElement | undefined;
+  const aspect = image ? image.width / image.height : maxWidth / maxHeight;
+  const photoW = Math.min(maxWidth, maxHeight * aspect);
+  const photoH = photoW / aspect;
 
   // Random slight sway for realism
   const groupRef = useRef<THREE.Group>(null);
@@ -51,25 +56,7 @@ const PolaroidFrame: React.FC<{
   });
 
   const photoOffsetY = (borderBottom - borderTop) / 2;
-  const photoAspect = photoW / photoH;
-  const imageAspect = texture?.image
-    ? (texture.image as HTMLImageElement).width /
-      (texture.image as HTMLImageElement).height
-    : photoAspect;
-  if (texture) {
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    texture.colorSpace = THREE.SRGBColorSpace;
-    if (imageAspect > photoAspect) {
-      const repeatX = photoAspect / imageAspect;
-      texture.repeat.set(repeatX, 1);
-      texture.offset.set((1 - repeatX) / 2, 0);
-    } else {
-      const repeatY = imageAspect / photoAspect;
-      texture.repeat.set(1, repeatY);
-      texture.offset.set(0, (1 - repeatY) / 2);
-    }
-  }
+  if (texture) texture.colorSpace = THREE.SRGBColorSpace;
 
   return (
     <group ref={groupRef} position={position} scale={scale}>
@@ -114,23 +101,34 @@ const PolaroidFrame: React.FC<{
 // --- Manager Component ---
 const Polaroids: React.FC = () => {
   const groupRef = useRef<THREE.Group>(null);
-  const morphProgress = useStore((state) => state.morphProgress);
   const uploadedPhotoUrls = useStore((state) => state.uploadedPhotoUrls);
   const staticPhotoUrls = useMemo(
     () => STATIC_PHOTO_FILES.map(buildPhotoUrl),
     []
   );
   const photoUrls = useMemo(() => {
-    if (staticPhotoUrls.length > 0) {
-      return staticPhotoUrls;
-    }
-    if (uploadedPhotoUrls.length > 0) {
-      return uploadedPhotoUrls;
-    }
-    return [];
+    return [...new Set([...staticPhotoUrls, ...uploadedPhotoUrls])];
   }, [staticPhotoUrls, uploadedPhotoUrls]);
 
   const count = photoUrls.length;
+  const raycaster = useMemo(() => new THREE.Raycaster(), []);
+  const cursor = useMemo(() => new THREE.Vector2(), []);
+  const confirmation = useRef(photoGesture.confirm);
+  useFrame(({ camera }) => {
+    const state = useStore.getState();
+    photoGesture.hovered = null;
+    if (state.photoFlow && state.morphProgress < 0.14 && photoGesture.active && groupRef.current) {
+      groupRef.current.updateWorldMatrix(true, true);
+      cursor.set(photoGesture.x, photoGesture.y);
+      raycaster.setFromCamera(cursor, camera);
+      let hit = raycaster.intersectObject(groupRef.current, true)[0]?.object;
+      while (hit && !hit.userData.photoId) hit = hit.parent ?? undefined;
+      photoGesture.hovered = hit?.userData.photoId ?? null;
+    }
+    if (confirmation.current === photoGesture.confirm) return;
+    confirmation.current = photoGesture.confirm;
+    if (state.photoFlow && state.morphProgress < 0.14) state.focusPhoto(state.focusedPhoto ? null : photoGesture.hovered);
+  });
 
   // Generate Positions
   const items = useMemo(() => {
@@ -182,7 +180,7 @@ const Polaroids: React.FC = () => {
       );
 
       itemsData.push({
-        id: i,
+        id: photoUrls[i],
         cPos,
         tPos,
         rotation,
@@ -210,56 +208,121 @@ const Polaroids: React.FC = () => {
   return (
     <group ref={groupRef}>
       {items.map((item) => (
-        <AnimatedPolaroid
-          key={item.id}
-          item={item}
-          morphProgress={morphProgress}
-          ease={ease}
-        />
+        <MovingGroup key={item.id} item={item} ease={ease} />
       ))}
     </group>
   );
 };
 
-// Helper component to handle the morph animation per-item efficiently
-const AnimatedPolaroid: React.FC<{
-  item: any;
-  morphProgress: number;
-  ease: (t: number) => number;
-}> = ({ item, morphProgress, ease }) => {
-  return <MovingGroup item={item} morphProgress={morphProgress} ease={ease} />;
-};
+interface PhotoParticle {
+  id: string;
+  cPos: THREE.Vector3;
+  tPos: THREE.Vector3;
+  rotation: THREE.Euler;
+  baseScale: number;
+  delayOffset: number;
+  photoUrl: string;
+}
 
 const MovingGroup: React.FC<{
-  item: any;
-  morphProgress: number;
-  ease: any;
-}> = ({ item, morphProgress, ease }) => {
+  item: PhotoParticle;
+  ease: (t: number) => number;
+}> = ({ item, ease }) => {
   const groupRef = useRef<THREE.Group>(null);
-  const texture = useTexture(item.photoUrl);
+  const [texture, setTexture] = useState<THREE.Texture | null>(null);
+  const flowing = useStore((state) => state.photoFlow);
+  const facing = useMemo(() => new THREE.Euler(), []);
+  useEffect(() => {
+    let active = true;
+    const loaded = new THREE.TextureLoader().load(item.photoUrl, (result) => {
+      if (!active) return;
+      result.colorSpace = THREE.SRGBColorSpace;
+      setTexture(result);
+    }, undefined, () => {
+      if (active) console.warn("Unable to load photo", item.id);
+    });
+    return () => {
+      active = false;
+      loaded.dispose();
+    };
+  }, [item.photoUrl, item.id]);
+  const trajectory = useMemo(() => ({
+    x: 0, y: 0, depth: 8 + item.delayOffset * 4,
+    target: new THREE.Vector3(),
+    parentScale: new THREE.Vector3(),
+    orientation: new THREE.Quaternion(),
+    steering: new THREE.Vector2(),
+  }), [item.delayOffset]);
   const isLandscape = useMemo(() => {
     const img = texture?.image as HTMLImageElement | undefined;
     return !!img && img.width > img.height;
   }, [texture]);
 
-  useFrame(() => {
-    if (!groupRef.current) return;
-    const t = ease(morphProgress);
-
-    // Position
-    groupRef.current.position.lerpVectors(item.cPos, item.tPos, t);
-
-    // Scale
-    // FIXED: Kept constant scale so they don't shrink when scattered
-    const s = item.baseScale;
-    groupRef.current.scale.setScalar(s);
+  useFrame(({ camera, pointer, size }, elapsed) => {
+    const group = groupRef.current;
+    if (!group) return;
+    const dt = Math.min(elapsed, 0.05);
+    const alpha = 1 - Math.exp(-8 * dt);
+    const state = useStore.getState();
+    const streaming = state.photoFlow && state.morphProgress < 0.14;
+    const focused = streaming && state.focusedPhoto === item.id;
+    let recycled = false;
+    let scale = item.baseScale;
+    if (streaming) {
+      const { steering } = trajectory;
+      const vx = photoGesture.active ? photoGesture.vx : pointer.x * 0.15;
+      const vy = photoGesture.active ? photoGesture.vy : pointer.y * 0.15;
+      steering.x += (vx - steering.x) * alpha;
+      steering.y += (vy - steering.y) * alpha;
+      trajectory.x += (steering.x + Math.sin(trajectory.depth * 0.4) * 0.08) * dt;
+      trajectory.y += steering.y * dt;
+      trajectory.depth -= (3 + item.delayOffset * 0.36) * dt * state.photoSpeed;
+      if (trajectory.depth < 1.7 || Math.abs(trajectory.x) > 1.8 || Math.abs(trajectory.y) > 1.8) {
+        trajectory.depth = 48;
+        trajectory.x = 0;
+        trajectory.y = 0;
+        recycled = !focused;
+      }
+      const depth = focused ? 5 : trajectory.depth;
+      const fov = (camera as THREE.PerspectiveCamera).fov;
+      const extent = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * depth;
+      const x = Math.sin(item.delayOffset * 8) * 0.82 + trajectory.x;
+      const y = Math.cos(item.delayOffset * 6) * 0.72 + trajectory.y;
+      trajectory.target.set(focused ? 0 : x * extent * size.width / size.height,
+        focused ? 0 : y * extent, -depth);
+      camera.localToWorld(trajectory.target);
+      group.parent?.worldToLocal(trajectory.target);
+      trajectory.orientation.copy(camera.quaternion);
+      const fade = Math.min(1, (48 - depth) / 5, (depth - 1.7) / 2);
+      const parentScale = group.parent?.getWorldScale(trajectory.parentScale).x ?? 1;
+      scale = focused ? Math.min(2.4, extent * 1.35, extent * size.width / size.height * 1.4) / parentScale : item.baseScale * state.photoSize * Math.max(0.01, fade) *
+        (photoGesture.hovered === item.id ? 1.2 : 1);
+    } else {
+      trajectory.target.lerpVectors(item.cPos, item.tPos, ease(state.morphProgress));
+      trajectory.orientation.identity();
+    }
+    if (recycled) {
+      group.position.copy(trajectory.target);
+      group.scale.setScalar(0.01);
+    } else {
+      group.position.lerp(trajectory.target, alpha);
+      group.scale.setScalar(THREE.MathUtils.lerp(group.scale.x, scale, alpha));
+    }
+    group.quaternion.slerp(trajectory.orientation, alpha);
   });
 
+  if (!texture) return null;
+
   return (
-    <group ref={groupRef}>
+    <group ref={groupRef} userData={{ photoId: item.id }} onClick={(event) => {
+      const state = useStore.getState();
+      if (!state.photoFlow || state.morphProgress >= 0.14) return;
+      event.stopPropagation();
+      state.focusPhoto(state.focusedPhoto ? null : item.id);
+    }}>
       <PolaroidFrame
         position={new THREE.Vector3(0, 0, 0)} // Local zero
-        rotation={item.rotation}
+        rotation={flowing ? facing : item.rotation}
         scale={1}
         delayOffset={item.delayOffset}
         texture={texture}

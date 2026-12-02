@@ -10,16 +10,21 @@ import BaseRings from './BaseRings';
 import Polaroids from './Polaroids';
 import { useStore } from '../../store';
 
-const ChristmasTree: React.FC = () => {
+const EXPANDED_ROTATION_SPEED = THREE.MathUtils.degToRad(12);
+
+const ChristmasTree: React.FC<{ touchDevice: boolean }> = ({ touchDevice }) => {
   const groupRef = useRef<THREE.Group>(null);
+  const rotationSpeed = useRef(0);
   const morphProgress = useStore(state => state.morphProgress);
   
   useFrame((_, dt) => {
     const state = useStore.getState();
-    if (state.photoFlow && !state.isHandDetected && state.morphProgress > 0.001) {
-      state.setMorphProgress(state.morphProgress * Math.exp(-5 * dt));
-    }
     if (groupRef.current) {
+      const step = Math.min(dt, 0.05);
+      const targetSpeed = state.photoFlow ? EXPANDED_ROTATION_SPEED : 0;
+      rotationSpeed.current = THREE.MathUtils.damp(rotationSpeed.current, targetSpeed, 4, step);
+      groupRef.current.rotation.y = (groupRef.current.rotation.y + rotationSpeed.current * step) % (2 * Math.PI);
+
       // Map morphProgress (0 = Open/Scattered, 1 = Closed/Tree) to Scale
       // Open Hand (0) -> Scale 3x
       // Closed Hand (1) -> Scale 1x
@@ -35,8 +40,8 @@ const ChristmasTree: React.FC = () => {
 
   return (
     <group ref={groupRef}>
-      <Foliage />
-      <Ornaments />
+      <Foliage touchDevice={touchDevice} />
+      <Ornaments touchDevice={touchDevice} />
       <Gifts />
       <Suspense fallback={null}><Polaroids /></Suspense>
       {morphProgress > 0.6 && <BaseRings />}

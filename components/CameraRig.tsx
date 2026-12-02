@@ -7,7 +7,7 @@ import { TreeMorphState } from "../types";
 import { generateSpiralPath } from "../utils/geometry";
 import { TREE_CONFIG, DURATIONS } from "../constants";
 
-const CameraRig: React.FC = () => {
+const CameraRig: React.FC<{ touchDevice: boolean }> = ({ touchDevice }) => {
   const controlsRef = useRef<CameraControls>(null);
   const {
     treeState,
@@ -44,7 +44,7 @@ const CameraRig: React.FC = () => {
   useEffect(() => {
     const handleWheel = (e: WheelEvent) => {
       const state = useStore.getState();
-      if (state.isCameraEnabled && state.isHandDetected) return;
+      if (state.treeMorphLocked || (state.isCameraEnabled && state.isHandDetected)) return;
 
       // Disable scroll morph during Cinematic Sequence
       if (
@@ -61,17 +61,42 @@ const CameraRig: React.FC = () => {
 
       state.setMorphProgress(next);
 
-      if (next < 0.1 && state.treeState !== TreeMorphState.SCATTERED) {
-        state.setTreeState(TreeMorphState.SCATTERED);
-      } else if (next > 0.5 && state.treeState === TreeMorphState.SCATTERED) {
-        state.setTreeState(TreeMorphState.TREE_SHAPE);
-      }
     };
 
     const domElement = gl.domElement;
     domElement.addEventListener("wheel", handleWheel, { passive: true });
     return () => domElement.removeEventListener("wheel", handleWheel);
   }, [gl]);
+
+  useEffect(() => {
+    if (!touchDevice) return;
+    const canvas = gl.domElement;
+    let active: { id: number; x: number; y: number; progress: number } | null = null;
+    const onStart = (event: PointerEvent) => {
+      if (event.pointerType !== "touch") return;
+      const state = useStore.getState();
+      if (state.treeMorphLocked || state.treeState.startsWith("RIDE")) return;
+      active = { id: event.pointerId, x: event.clientX, y: event.clientY, progress: state.morphProgress };
+    };
+    const onMove = (event: PointerEvent) => {
+      if (!active || event.pointerId !== active.id) return;
+      const dy = event.clientY - active.y;
+      if (Math.abs(dy) < 15 || Math.abs(dy) < Math.abs(event.clientX - active.x)) return;
+      const distance = Math.max(100, canvas.clientHeight * 0.28);
+      useStore.getState().setMorphProgress(THREE.MathUtils.clamp(active.progress + dy / distance, 0, 1));
+    };
+    const onEnd = () => { active = null; };
+    canvas.addEventListener("pointerdown", onStart);
+    canvas.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
+    return () => {
+      canvas.removeEventListener("pointerdown", onStart);
+      canvas.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+    };
+  }, [gl, touchDevice]);
 
   // Keyboard Controls
   useEffect(() => {
@@ -296,6 +321,7 @@ const CameraRig: React.FC = () => {
       maxDistance={70}
       smoothTime={1.0}
       dollySpeed={0.5}
+      touches={touchDevice && !treeState.startsWith("RIDE") ? { one: 0, two: 0, three: 0 } : undefined}
     />
   );
 };

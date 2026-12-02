@@ -71,3 +71,41 @@ video {
 .animate-breathe-glow {
   animation: breathe-glow 4s ease-in-out infinite;
 }
+
+/* Gesture aim: hotspot is the arrow tip (top-left of the path), not the icon center. */
+.gesture-aim {
+  position: fixed;
+  z-index: 30;
+  pointer-events: none;
+  line-height: 0;
+  color: #c8c4d4;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 3px rgba(0, 0, 0, 0.72));
+}
+
+.gesture-aim-arrow {
+  display: block;
+  overflow: visible;
+  transform: translate(-1.6px, -1.4px);
+}
+
+.scene-wish-toggle { display: none; }
+
+@media (pointer: coarse) and (orientation: landscape) {
+  .scene-overlay {
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right));
+  }
+  .scene-heading { gap: 6px; }
+  .scene-title { font-size: clamp(14px, 4.5dvh, 21px); line-height: 1.15; letter-spacing: .11em; }
+  .scene-instructions { margin-top: 4px; letter-spacing: normal; }
+  .scene-stats { display: none; }
+  .scene-wish-toggle { display: inline-block; }
+  .scene-wish { display: none; }
+  .scene-wish-open {
+    display: flex;
+    position: absolute;
+    bottom: max(54px, calc(env(safe-area-inset-bottom) + 48px));
+    left: 0;
+    margin: 0;
+  }
+}

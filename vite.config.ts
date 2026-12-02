@@ -6,8 +6,10 @@ export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
     return {
       server: {
-        port: 5173,
+        port: 5186,
+        strictPort: true,
         host: '0.0.0.0',
+        proxy: { '/api/album': 'http://127.0.0.1:5187' },
       },
       plugins: [react()],
       define: {

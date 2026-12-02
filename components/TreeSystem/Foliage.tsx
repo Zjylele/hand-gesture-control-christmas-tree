@@ -6,7 +6,7 @@ import { TREE_CONFIG } from '../../constants';
 import { useStore } from '../../store';
 import './Shaders';
 
-const Foliage: React.FC = () => {
+const Foliage: React.FC<{ touchDevice: boolean }> = ({ touchDevice }) => {
   const pointsRef = useRef<THREE.Points>(null);
   // @ts-ignore
   const materialRef = useRef<THREE.ShaderMaterial>(null);
@@ -14,8 +14,8 @@ const Foliage: React.FC = () => {
   const lastAbsorptionTime = useStore((state) => state.lastAbsorptionTime);
 
   const { chaosPositions, targetPositions, scales, colors } = useMemo(
-    () => generateTreeAttributes(TREE_CONFIG.foliageCount, 'foliage'),
-    []
+    () => generateTreeAttributes(Math.round(TREE_CONFIG.foliageCount * (touchDevice ? 0.6 : 1)), 'foliage'),
+    [touchDevice]
   );
 
   useFrame((state) => {

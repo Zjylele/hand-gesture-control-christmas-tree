@@ -1,234 +1,73 @@
-🎄✨ **Merry Christmas & Happy New Year** ✨🎄  
-圣诞快乐，新年快乐！🎁🎆
+# Hand Gesture Control Christmas Tree
 
-这个项目是我为圣诞节制作的一棵互动圣诞树。  
-我希望用一种温柔、有仪式感的方式，把 **祝福、回忆、愿望和陪伴** 聚集在一起。
+English · [简体中文](README.zh-CN.md)
 
-愿你可以和爱的人一起浏览这棵树，  
-上传属于你们的照片，许下新的愿望，  
-在这个冬天感受到幸福与温暖，  
-迎接一个充满希望的新一年。❤️
+An interactive 3D Christmas tree and shared photo album. Open your palm to unfold the tree into a stream of photos, point at a card to enlarge it, or submit a photo for the album owner to review. The scene also works with mouse and touch controls.
 
-This project is a small Christmas gift —  
-an interactive Christmas tree created to hold **memories, wishes, and warmth**.
+This project extends [SUertee/3d-interactive-christmas-tree](https://github.com/SUertee/3d-interactive-christmas-tree) by Harry Xu. It builds on the original particle tree, camera gestures, first-person ride, and wish effects.
 
-I hope you can enjoy this experience together with the people you love:  
-upload photos, explore slowly, make a wish,  
-and welcome the New Year with happiness and hope. ✨
+![The Christmas tree homepage with photos hanging among the ornaments](screenshots/tree-overview.png)
 
-# 🎄 Interactive Christmas Tree
+## Features
 
-<p align="center">
-  <img src="screenshots/Scattered.png" width="60%" />
-  <img src="screenshots/Fireworks.png" width="46%" />
-</p>
+- **Photo flow.** The tree automatically enters photo flow at about 75% expansion. Each round shuffles the photos, and up to three cards spiral counterclockwise toward the center at a time. The remaining cards orbit in the background. Tree positions are redistributed when the tree gathers again.
+- **Photo controls.** Left-click or tap a photo to enlarge it. In photo flow, pointing at the same card with one extended index finger for about 0.35 seconds also enlarges it. Full-size display images load on demand.
+- **Camera and touch controls.** An open palm expands the tree and a fist gathers it. A V sign locks the tree shape and an OK sign unlocks it. Move an open palm to steer the photo flow, or pinch with the remaining fingers bent to close a focused photo. The homepage includes an illustrated [gesture guide](public/gesture-guide.png). On phones, swipe up to expand or down to gather. Landscape mode uses a compact layout and a collapsible wish form.
+- **Shared album and moderation.** Visitors submit photos without an invitation code. Submissions appear in the pending list until an administrator publishes them. The admin page supports previews, selection, ordering, removal, and refreshing submissions without signing in again. Flow speed, card size, and the initial view can be saved as a draft and published.
+- **Persistent storage and quotas.** SQLite stores photo variants, album settings, and submission ownership on the server. The administrator can change the album-wide and per-visitor limits, which default to 120 and five photos. Pending and published photos both count. Guest limits are tied to browser storage, so another browser or a cleared site profile is treated as a new visitor.
+- **Photo processing.** Each source photo can be up to 20 MB. The browser generates a thumbnail and a display image with long edges of up to 480 px and 1600 px, respectively. It uses WebP or falls back to JPEG, reducing quality or dimensions as needed to fit the combined 920 KB limit. The server stores the processed copies.
 
-An interactive, cinematic 3D Christmas Tree experience built with  
-**React**, **TypeScript**, and **Three.js (React Three Fiber)**.
+## Screenshots
 
-This project turns a Christmas tree into a **digital wishing tree**, where users can explore, upload photos, interact through gestures, and make wishes.
+| Photos on the tree | Enlarged photo in the photo flow |
+| --- | --- |
+| [![Close-up of photo cards among lights and ornaments](screenshots/tree-photo-detail.png)](screenshots/tree-photo-detail.png) | [![An enlarged cat photo in front of the photo flow](screenshots/photo-focus.png)](screenshots/photo-focus.png) |
 
-👉 Live Demo: https://interactive-christmas-tree.netlify.app
+## Pages
 
----
+| Route | Purpose |
+| --- | --- |
+| `/` | Watch the tree and browse the published album |
+| `/upload` | Submit photos and check their publication status |
+| `/admin` | Sign in, review submissions, set quotas, and publish |
 
-## ✨ Idea
+## Run locally
 
-Instead of a static Christmas tree, this project creates an **immersive holiday ritual**:
+Install Node.js 24 or later. Clone the repository and install its dependencies.
 
-- The tree forms itself from floating particles
-- Personal photos appear as Polaroid-style ornaments
-- Users can freely explore the tree in first-person
-- Wishes can be written and optionally shared anonymously
-
-The experience is designed to feel **warm, magical, and personal**.
-
----
-
-## 🌲 Main Features
-
-### Tree Morphing
-
-- Dual-position particle system (scattered → tree shape)
-- Smooth interpolation-based transitions
-- Implemented with `THREE.Points` and custom shaders
-
-### Gesture Control
-
-- Camera-based hand gesture detection
-- Open / closed hand gestures trigger interactions
-- Smoothed and debounced to prevent accidental activation
-
-### Photo Upload
-
-- Upload photos directly in the browser
-- Photos appear as Polaroid-style cards on the tree
-- No server upload — images stay in the user’s browser
-
-**For self-deployment:**
-
-- Place images in `public/static/photos/`
-- Register image filenames in `src/constants.ts`
-
-### Ride Mode (First-Person View)
-
-- A golden particle ribbon spirals around the tree
-- Camera moves upward along the path
-- Free mouse / touch look-around for close photo viewing
-
-### Wish System
-
-- Write short wishes (≤200 characters)
-- Anonymous by default
-- Wishes are stored securely via **Netlify Functions → Neon Postgres**
-- Frontend never accesses the database directly
-
----
-
-## 🛠 Tech Stack
-
-- React + TypeScript
-- Three.js / React Three Fiber
-- Tailwind CSS
-- MediaPipe (gesture recognition)
-- Neon (PostgreSQL)
-- Netlify (deployment & serverless functions)
-
----
-
-## 🚀 Local Development
-
-```bash
-npm install
-npm run dev
+```sh
+git clone https://github.com/Zjylele/hand-gesture-control-christmas-tree.git
+cd hand-gesture-control-christmas-tree
+npm ci
 ```
 
-## ☁️ Cloud Deployment (Netlify + Neon)
+To try the tree and its controls, run `npm run dev` and open [http://localhost:5186/](http://localhost:5186/). Use the **Christmas Tree** (`圣诞树`) and **Photo Flow** (`照片流`) buttons to switch scenes. For hand tracking, choose **Enable Camera** (`启用摄像头`) and grant browser permission. Camera frames are processed in the browser. The camera works on `localhost` or HTTPS, and MediaPipe loads its runtime and model from jsDelivr and Google Cloud Storage.
 
-This project uses **Netlify serverless functions** to store wishes in a **Neon Postgres database**.  
-Database credentials are kept **server-side only**.
+### Try the shared album
 
-### 1) Deploy on Netlify
+Keep `npm run dev` running. Create the `album-data/` directory if needed, then create `album-data/admin.env` with the following setting. Replace the example with a password of at least 12 characters. Git ignores this directory, which also holds the local SQLite database.
 
-1. Push the project to GitHub
-2. Create a new site on **Netlify** and connect the repository
-3. Build settings (Vite default):
-   - Build command: `npm run build`
-   - Publish directory: `dist`
-
----
-
-### 2) Create & Connect a Neon Database
-
-1. In Netlify, click **“Add database” / “Connect database”**
-2. Choose **Neon** and follow the guided setup
-3. Netlify will automatically:
-   - Create the Neon Postgres database
-   - Bind the database to your site
-   - Inject the connection string as an environment variable
-
-No manual database URL configuration is required.
-
----
-
-### 3) Initialize the Database
-
-Run the provided SQL in the Neon console to create the `wishes` table and indexes.
-
-After deployment, submitted wishes will be securely stored in Neon.
-
----
-
-### 4) Access the Database in Netlify Functions
-
-Database access is handled **server-side only** using Netlify Functions.
-
-Example:
-
-```ts
-import { neon } from "@netlify/neon";
-
-const sql = neon(); // automatically uses env NETLIFY_DATABASE_URL
-
-const [post] = await sql`
-  SELECT * FROM posts WHERE id = ${postId}
-`;
+```dotenv
+ALBUM_ADMIN_PASSWORD=replace-with-your-own-password
 ```
 
----
+Run the album backend in a second terminal from the project directory.
 
-## 🔒 Privacy
-
-- No authentication
-- No personal data collected
-- Uploaded photos stay in the browser
-- Wishes are anonymous
-
----
-
-## 📜 License
-
-MIT License
-
-```
-MIT License
-
-Copyright (c) 2025 Harry Xu
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+```sh
+npm run album
 ```
 
-## Photo flow
+Vite forwards `/api/album` requests from port `5186` to the backend on port `5187`. A fresh album starts empty. Submit a test photo at `/upload`, then sign in at `/admin` with the configured password. Check **Include in next publication** (`纳入下次发布`), click **Publish album** (`发布相册`), and reload `/` to see the photo on the tree. Publishing makes the selected photos visible to site visitors.
 
-Run `npm ci` and `npm run dev`, then open `http://127.0.0.1:5173/`.
-Upload JPG, PNG, or WebP images using **Upload Photos**. Each upload
-replaces the previous batch. Configured static images remain available.
-Settings offers 24, 48, 80, and 120 image limits for the next upload, plus
-flow speed, card size, gesture sensitivity, and a low-graphics mode.
+## Deploy on Ubuntu
 
-- Choose **Tree** to gather the photos around the tree or **Photo flow**
-  to send them drifting toward the camera. Move the mouse to steer and click
-  a card to focus it. Use **Close photo** to return it to the moving photos.
-- With a camera enabled, open your hand to enter the flow and close your
-  fist to gather the tree. Move your palm to steer. Aim with your index
-  finger and pinch once to focus a card. Pinch again to release it.
-- Camera use requires a secure context (localhost or HTTPS) and access to
-  the MediaPipe model and WASM endpoints. Mouse controls always remain available.
+1. Run `npm ci` and `npm run build`. Serve `dist/` through Nginx. Configure fallback to `index.html` for routes such as `/admin` and `/upload`.
+2. Run `node server/album.mjs` under systemd using a dedicated service account. Set `ALBUM_ADMIN_PASSWORD` in a protected environment file and give the service account write access to the directory specified by `ALBUM_DATA_DIR`, such as `/var/lib/christmas-tree`.
+3. Proxy `/api/album` to `http://127.0.0.1:5187` and set `client_max_body_size 2m` in the album API location to accommodate the Base64-encoded photo uploads. Enable HTTPS so browsers can request camera access and visitors can submit photos securely.
+4. Keep the SQLite data directory separate from application releases. Use SQLite's online backup mechanism, or stop the album service before copying its database.
 
-### Local verification
+The shared album needs the Node.js backend wherever the site is hosted. GitHub Pages can serve static files only. Wish animations run in the browser. Saving wish text requires the inherited Netlify Function and a separate Neon database configuration.
 
-Browser smoke testing covered uploading, entering Photo flow, clicking a
-photo, closing the focus view, clearing uploads, and returning to Tree mode.
+## Credits and license
 
-A single Windows browser run used a 1758 × 1094 CSS-pixel viewport, DPR 1.25,
-standard graphics, and local synthetic 320 × 240 PNGs with the camera off.
-The in-app statistics showed these short-window samples:
-
-| Uploaded photos | FPS | Renderer textures |
-| ---: | ---: | ---: |
-| 24 | 163 | 46 |
-| 48 | 159 | 70 |
-| 80 | 152 | 102 |
-| 120 | 146 | 142 |
-| After clearing | 165 | 22 |
-
-The texture count returned to the scene baseline after batch replacement
-and clearing. These samples describe this browser run. Physical-camera
-gesture accuracy, permission-denial behavior, high-resolution image
-performance, and cross-device compatibility remain unverified.
+Original project by Harry Xu. Distributed under the [MIT License](LICENSE).

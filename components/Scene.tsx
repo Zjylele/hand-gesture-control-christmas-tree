@@ -27,13 +27,16 @@ function RenderStats() {
   return null;
 }
 
-const Scene: React.FC = () => {
+const Scene: React.FC<{ touchDevice: boolean }> = ({ touchDevice }) => {
   const showStats = useStore((state) => state.showStats);
   const economy = useStore((state) => state.economyGraphics);
+  const lightGraphics = economy || touchDevice;
   return (
     <Canvas
-      shadows
-      dpr={economy ? 1 : [1, 2]}
+      style={touchDevice ? { touchAction: "none" } : undefined}
+      shadows={!lightGraphics}
+      dpr={touchDevice ? [1, 1.35] : economy ? 1 : [1, 1.5]}
+      fallback={<p className="p-6 text-white">当前浏览器无法启动 3D 场景，请尝试使用系统浏览器打开。</p>}
       gl={{ 
         antialias: false, 
         powerPreference: "high-performance",
@@ -52,10 +55,14 @@ const Scene: React.FC = () => {
       <PerspectiveCamera makeDefault position={[0, 6, 50]} fov={40} />
       
       {/* Camera Rig handles all controls (Mouse, Keyboard, Gesture) */}
-      <CameraRig />
+      <CameraRig touchDevice={touchDevice} />
 
       {/* Lighting */}
       <ambientLight intensity={0.1} color="#330011" />
+      {touchDevice && <>
+        <hemisphereLight args={["#fff4dc", "#35445c", 1.8]} />
+        <directionalLight position={[4, 8, 12]} intensity={2} />
+      </>}
       <spotLight 
         position={[20, 30, 10]} 
         angle={0.5} 
@@ -70,7 +77,7 @@ const Scene: React.FC = () => {
          - Positioned at Y=-2 to elevate the tree structure relative to the center 
       */}
       <group position={[0, -2, 0]}>
-        <ChristmasTree />
+        <ChristmasTree touchDevice={touchDevice} />
         <WishSystem />
       </group>
       
@@ -78,7 +85,7 @@ const Scene: React.FC = () => {
       {showStats && <RenderStats />}
 
       {/* Post Processing */}
-      {!economy && <EffectComposer enableNormalPass={false}>
+      {!lightGraphics && <EffectComposer enableNormalPass={false} multisampling={0}>
         {/* Cinematic Bloom */}
         <Bloom 
             luminanceThreshold={0.2} 
@@ -91,7 +98,7 @@ const Scene: React.FC = () => {
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       </EffectComposer>}
       
-      <Suspense fallback={null}><Environment preset="city" /></Suspense>
+      {!touchDevice && <Suspense fallback={null}><Environment preset="city" /></Suspense>}
     </Canvas>
   );
 };

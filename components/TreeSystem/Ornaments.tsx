@@ -16,7 +16,7 @@ import { useStore } from '../../store';
 
 const dummy = new THREE.Object3D();
 
-const Ornaments: React.FC = () => {
+const Ornaments: React.FC<{ touchDevice: boolean }> = ({ touchDevice }) => {
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const morphProgress = useStore((state) => state.morphProgress);
 
@@ -73,7 +73,7 @@ const Ornaments: React.FC = () => {
       <meshStandardMaterial 
         color="#ffd700" 
         roughness={0.1} 
-        metalness={0.9} 
+        metalness={touchDevice ? 0.25 : 0.9}
         emissive="#ffaa00"
         emissiveIntensity={0.2}
       />

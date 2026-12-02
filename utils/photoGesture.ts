@@ -6,5 +6,5 @@ export const photoGesture = {
   vx: 0,
   vy: 0,
   confirm: 0,
-  hovered: null as string | null,
+  pointing: false,
 };

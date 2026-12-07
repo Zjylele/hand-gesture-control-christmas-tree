@@ -31,6 +31,7 @@ export function createWishHandler(db, { body, fail }) {
   `);
 
   const revision = db.prepare("SELECT value FROM wish_revision WHERE id=1");
+  const playback = db.prepare(`SELECT ${columns} FROM wishes WHERE visible=1 ORDER BY id DESC`);
   const insert = db.prepare(`
     INSERT INTO wishes (request_id, text, name, created_at)
     SELECT ?1, ?2, ?3, ?4 WHERE NOT EXISTS (SELECT 1 FROM deleted_wish_requests WHERE request_id=?1)
@@ -86,6 +87,14 @@ export function createWishHandler(db, { body, fail }) {
 
   return async function handleWish(req, url, { admin, json }) {
     const { pathname, searchParams } = url;
+    if (pathname === "/api/wishes/playback") {
+      if (req.method !== "GET") throw fail(405, "请求方法无效");
+      const current = revision.get().value;
+      return json({
+        revision: current,
+        items: searchParams.get("revision") === String(current) ? null : playback.all(),
+      });
+    }
     if (pathname === "/api/wishes") {
       if (req.method === "GET") return json(page(searchParams, false));
       if (req.method !== "POST") throw fail(405, "请求方法无效");

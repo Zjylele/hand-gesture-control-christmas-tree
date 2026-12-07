@@ -126,3 +126,22 @@ test("a delayed retry cannot republish a wish an administrator deleted", async (
   assert.equal((await publish("晚到的重试", null, requestId)).status, 409);
   assert.ok(!(await request()).data.items.some((item) => item.text === "晚到的重试"));
 });
+
+test("the playback pool includes wishes older than the wall's first page and invalidates hidden wishes", async () => {
+  const { data: oldest } = await publish("播放池中的较早愿望");
+  for (let index = 0; index < 31; index++) {
+    assert.equal((await publish("后续公开愿望 " + index)).status, 201);
+  }
+  assert.ok(!(await request()).data.items.some(({ id }) => id === oldest.id));
+  const full = await request("/playback");
+  assert.equal(full.status, 200);
+  assert.ok(full.data.items.some((wish) => wish.id === oldest.id));
+  const cursor = "/playback?revision=" + full.data.revision;
+  assert.deepEqual((await request(cursor)).data, { items: null, revision: full.data.revision });
+  assert.equal((await request("/manage/" + oldest.id, {
+    token: password, method: "PATCH", body: { visible: false },
+  })).status, 200);
+  const afterHide = (await request(cursor)).data;
+  assert.ok(afterHide.revision > full.data.revision);
+  assert.ok(!afterHide.items.some(({ id }) => id === oldest.id));
+});

@@ -45,38 +45,48 @@
 .wish-error { color: #ffc1b4; }
 .wish-danmaku {
   position: absolute;
-  inset: clamp(108px, 21dvh, 200px) 0 auto;
-  height: 100px;
+  left: max(1.25rem, env(safe-area-inset-left));
+  bottom: max(4.75rem, calc(env(safe-area-inset-bottom) + 3.5rem));
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 5px;
+  width: min(20rem, 31vw, calc((100vw - 27rem) / 2 - 2.75rem));
+  max-height: min(56dvh, 29rem);
   overflow: hidden;
-  container-type: inline-size;
   pointer-events: none;
   user-select: none;
 }
 .wish-danmaku-message {
-  position: absolute;
-  left: 100%;
-  max-width: min(78cqw, 34rem);
-  overflow: hidden;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: #2b1b16bb;
+  flex: none;
+  max-width: 100%;
+  width: fit-content;
+  min-width: min(9rem, 100%);
+  padding: 5px 10px 6px;
+  border: 1px solid #d6a87538;
+  border-left-color: #d6a8759c;
+  border-radius: 4px 9px 9px 4px;
+  background: #1a120fe6;
   color: #fff5e9;
-  font: 13px/1.4 system-ui, sans-serif;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  animation: wish-slide linear both;
+  font: 13px/1.35 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  animation: wish-message-in 260ms ease-out both;
 }
-.wish-danmaku-message b { margin-right: 4px; color: #ffd596; }
-@keyframes wish-slide {
-  from { transform: translateX(0); }
-  to { transform: translateX(calc(-100cqw - 100%)); }
+.wish-danmaku-message strong { display: block; margin-bottom: 2px; font-size: 11px; }
+.wish-danmaku-message p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.wish-danmaku-message:nth-last-child(n+7) { opacity: .62; }
+@keyframes wish-message-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .wish-danmaku-message { left: 1rem; animation-name: wish-fade; }
-  @keyframes wish-fade {
-    from, to { opacity: 0; }
-    10%, 90% { opacity: 1; }
-  }
+  .wish-danmaku-message { animation: none; }
 }
 .wish-wall {
   position: fixed;
@@ -108,8 +118,33 @@
 .wish-admin-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
 .wish-admin-actions { margin-top: 8px; }
 
+@media (max-width: 900px) {
+  .wish-experience { position: relative; }
+  .wish-danmaku {
+    left: calc(50% - 50vw + max(.85rem, env(safe-area-inset-left)));
+    bottom: calc(100% + 8px);
+    width: min(70vw, 18rem);
+    max-height: min(42dvh, 18rem);
+  }
+  .wish-danmaku-message:nth-last-child(n+6) { display: none; }
+}
 @media (pointer: coarse) and (orientation: landscape) {
+  .wish-experience { position: static; }
+  .wish-experience:has(.wish-composer-open) { position: relative; }
   .wish-controls .wish-compose-toggle { display: inline-block; }
   .wish-composer:not([hidden]):not(.wish-composer-open) { display: none; }
-  .wish-danmaku { top: max(70px, 22dvh); }
+  .wish-danmaku {
+    left: max(.85rem, env(safe-area-inset-left));
+    bottom: max(4.5rem, calc(env(safe-area-inset-bottom) + 3.5rem));
+    width: min(29vw, 17rem);
+    max-height: min(42dvh, 12rem);
+  }
+  .wish-danmaku-message:nth-last-child(n+4) { display: none; }
+  .wish-danmaku-message p { -webkit-line-clamp: 1; }
+  .wish-experience:has(.wish-composer-open) .wish-danmaku {
+    left: calc(50% - 50vw + max(.85rem, env(safe-area-inset-left)));
+    bottom: calc(100% + 8px);
+    max-height: 30dvh;
+  }
+  .wish-experience:has(.wish-composer-open) .wish-danmaku-message:nth-last-child(n+3) { display: none; }
 }

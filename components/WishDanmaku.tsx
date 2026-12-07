@@ -1,75 +1,106 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Wish } from "../utils/wishes";
 
-interface PlayingWish {
-  wish: Wish;
-  lane: number;
-  started: number;
+const capacity = 8;
+const nameColors = ["#f7c87e", "#a8d7c0", "#f3b7b0", "#bfc9fa"];
+
+function shuffled(ids: Iterable<number>, previous: number | null) {
+  const queue = Array.from(ids);
+  for (let index = queue.length - 1; index > 0; index--) {
+    const other = Math.floor(Math.random() * (index + 1));
+    [queue[index], queue[other]] = [queue[other], queue[index]];
+  }
+  if (queue.length > 1 && queue[0] === previous) {
+    const other = 1 + Math.floor(Math.random() * (queue.length - 1));
+    [queue[0], queue[other]] = [queue[other], queue[0]];
+  }
+  return queue.reverse();
 }
 
-const duration = 9500;
+interface Message {
+  id: number;
+  key: number;
+}
 
-export default function WishDanmaku({ items, compact }: { items: Wish[]; compact: boolean }) {
-  const [playing, setPlaying] = useState<PlayingWish[]>([]);
-  const current = useRef<PlayingWish[]>([]);
-  const recent = useRef<Wish[]>([]);
-  const newIds = useRef<number[]>([]);
-  const latestId = useRef<number | null>(null);
-  const position = useRef(0);
-  const visible = new Set(items.map((wish) => wish.id));
+export default function WishDanmaku({ items, published }: { items: Wish[] | null; published: Wish | null }) {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const visible = useMemo(() => new Map(items?.map((wish) => [wish.id, wish])), [items]);
+  const current = useRef(new Map<number, Wish>());
+  const queue = useRef<number[]>([]);
+  const latest = useRef<number | null>(null);
+  const localId = useRef<number | null>(null);
+  const lastShown = useRef<number | null>(null);
+  const sequence = useRef(0);
+
+  const show = useCallback((ids: number[]) => {
+    const additions = ids.slice(-capacity).map((id) => ({ id, key: sequence.current++ }));
+    const incoming = new Set(ids);
+    lastShown.current = ids.at(-1);
+    const available = current.current;
+    setMessages((previous) => [
+      ...previous.filter(({ id }) => available.has(id) && !incoming.has(id)),
+      ...additions,
+    ].slice(-capacity));
+  }, []);
+
+  const playNext = useCallback(() => {
+    if (!queue.current.length) queue.current = shuffled(current.current.keys(), lastShown.current);
+    const id = queue.current.pop();
+    if (id !== undefined) show([id]);
+  }, [show]);
 
   useEffect(() => {
-    if (items.length && latestId.current !== null) {
-      const previous = latestId.current;
-      const added = items.filter((wish) => wish.id > previous).reverse().map((wish) => wish.id);
-      newIds.current.push(...added);
+    const previous = current.current;
+    current.current = visible;
+    queue.current = queue.current.filter((id) => visible.has(id));
+    setMessages((messages) => messages.filter(({ id }) => visible.has(id)));
+    if (!items) return;
+
+    const recent: number[] = [];
+    let newest = latest.current ?? 0;
+    for (const id of visible.keys()) {
+      if (id === published?.id) continue;
+      newest = Math.max(newest, id);
+      if (latest.current !== null && id > latest.current && !previous.has(id)) recent.push(id);
     }
-    if (items.length) latestId.current = Math.max(latestId.current ?? 0, items[0].id);
-    const visibleIds = new Set(items.map((wish) => wish.id));
-    newIds.current = newIds.current.filter((id) => visibleIds.has(id));
-    current.current = current.current.filter(({ wish }) => visibleIds.has(wish.id));
-    recent.current = items;
-  }, [items]);
+    latest.current = newest;
+    recent.sort((a, b) => a - b);
+    if (published && visible.has(published.id) && localId.current !== published.id) {
+      localId.current = published.id;
+      recent.push(published.id);
+    }
+    if (recent.length) {
+      const justShown = new Set(recent);
+      queue.current = queue.current.filter((id) => !justShown.has(id));
+      show(recent);
+    } else if (lastShown.current === null) {
+      playNext();
+    }
+  }, [items, playNext, published, show, visible]);
 
   useEffect(() => {
-    const lanes = compact ? [0, 1] : [0, 1, 2];
-    function play() {
-      if (document.hidden) return;
-      const now = performance.now();
-      const active = current.current.filter(({ started, lane }) => lane < lanes.length && now - started < duration);
-      const lane = lanes.find((candidate) => active.every((item) => item.lane !== candidate));
-      const wishes = recent.current;
-      if (lane !== undefined && wishes.length) {
-        const isFree = (wish: Wish) => active.every((entry) => entry.wish.id !== wish.id);
-        const priorityIndex = newIds.current.findIndex((id) => wishes.some((wish) => wish.id === id && isFree(wish)));
-        let wish: Wish | undefined;
-        if (priorityIndex >= 0) {
-          const [id] = newIds.current.splice(priorityIndex, 1);
-          wish = wishes.find((candidate) => candidate.id === id);
-        } else {
-          const start = position.current % wishes.length;
-          const eligible = [...wishes.slice(start), ...wishes.slice(0, start)];
-          wish = eligible.find(isFree);
-          if (wish) position.current = wishes.indexOf(wish) + 1;
-        }
-        if (wish) active.push({ wish, lane, started: now });
-      }
-      current.current = active;
-      setPlaying(active);
+    let timer: ReturnType<typeof setTimeout>;
+    function schedule() {
+      timer = setTimeout(() => {
+        if (!document.hidden) playNext();
+        schedule();
+      }, 2300 + Math.random() * 1700);
     }
-    play();
-    const timer = setInterval(play, compact ? 2400 : 1800);
-    return () => clearInterval(timer);
-  }, [compact]);
+    schedule();
+    return () => clearTimeout(timer);
+  }, [playNext]);
 
   return (
-    <div className="wish-danmaku" aria-hidden="true">
-      {playing.filter(({ wish, lane }) => visible.has(wish.id) && (!compact || lane < 2)).map(({ wish, lane, started }) => (
-        <span className="wish-danmaku-message" key={wish.id + ":" + started}
-          style={{ top: lane * 33, animationDuration: duration + "ms" }}>
-          <b>{wish.name ?? "匿名"}</b> {wish.text}
-        </span>
-      ))}
-    </div>
+    <ol className="wish-danmaku" aria-hidden="true">
+      {messages.map(({ id, key }) => {
+        const wish = visible.get(id);
+        return wish && (
+          <li className="wish-danmaku-message" key={key}>
+            <strong style={{ color: nameColors[id % nameColors.length] }}>{wish.name ?? "匿名"}</strong>
+            <p>{wish.text}</p>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

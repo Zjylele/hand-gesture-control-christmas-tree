@@ -88,8 +88,6 @@ video {
   transform: translate(-1.6px, -1.4px);
 }
 
-.scene-wish-toggle { display: none; }
-
 @media (pointer: coarse) and (orientation: landscape) {
   .scene-overlay {
     padding-top: max(10px, env(safe-area-inset-top));
@@ -99,13 +97,4 @@ video {
   .scene-title { font-size: clamp(14px, 4.5dvh, 21px); line-height: 1.15; letter-spacing: .11em; }
   .scene-instructions { margin-top: 4px; letter-spacing: normal; }
   .scene-stats { display: none; }
-  .scene-wish-toggle { display: inline-block; }
-  .scene-wish { display: none; }
-  .scene-wish-open {
-    display: flex;
-    position: absolute;
-    bottom: max(54px, calc(env(safe-area-inset-bottom) + 48px));
-    left: 0;
-    margin: 0;
-  }
 }

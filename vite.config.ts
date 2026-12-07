@@ -9,7 +9,10 @@ export default defineConfig(({ mode }) => {
         port: 5186,
         strictPort: true,
         host: '0.0.0.0',
-        proxy: { '/api/album': 'http://127.0.0.1:5187' },
+        proxy: {
+          '/api/album': 'http://127.0.0.1:5187',
+          '/api/wishes': 'http://127.0.0.1:5187',
+        },
       },
       plugins: [react()],
       define: {

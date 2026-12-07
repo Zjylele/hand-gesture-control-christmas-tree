@@ -2,7 +2,7 @@ import React, { useRef, useState } from "react";
 import { useStore } from "../store";
 import { TreeMorphState } from "../types";
 import GestureController from "./GestureController";
-import { saveWish } from "../utils/wishes";
+import WishExperience from "./WishExperience";
 import { STATIC_PHOTO_FILES } from "../constants";
 
 const UI: React.FC<{ touchDevice: boolean }> = ({ touchDevice }) => {
@@ -30,8 +30,6 @@ const UI: React.FC<{ touchDevice: boolean }> = ({ touchDevice }) => {
 
   const guideRef = useRef<HTMLDialogElement>(null);
   const [guideOpened, setGuideOpened] = useState(false);
-  const [wishOpen, setWishOpen] = useState(false);
-  const [wishText, setWishText] = useState("");
   const isStaticPhotoMode = STATIC_PHOTO_FILES.length > 0;
   const copy = {
     title: "MERRY CHRISTMAS",
@@ -41,19 +39,6 @@ const UI: React.FC<{ touchDevice: boolean }> = ({ touchDevice }) => {
     staticPhotos: "静态照片",
     startJourney: "开始旅程",
     exitRide: "退出旅程",
-    wishPlaceholder: "许个愿望…",
-    send: "发送",
-  };
-
-  const handleSendWish = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmedWish = wishText.trim();
-    if (!trimmedWish || isFlyingWish) return;
-
-    triggerWish();
-    setWishText("");
-    setWishOpen(false);
-    void saveWish(trimmedWish);
   };
 
   const selectScene = (flow: boolean) => {
@@ -145,11 +130,6 @@ const UI: React.FC<{ touchDevice: boolean }> = ({ touchDevice }) => {
           {showStats && renderStats && <output className="scene-stats rounded bg-black/70 px-3 py-2">
             每秒 {renderStats.fps} 帧 · {renderStats.textures} 张纹理
           </output>}
-          {isTreeReady && <button type="button" aria-expanded={wishOpen} aria-controls="scene-wish-form"
-            className="scene-wish-toggle rounded bg-black/70 px-2 py-2"
-            onClick={() => setWishOpen((open) => !open)}>
-            {wishOpen ? "收起许愿" : "许愿"}
-          </button>}
           <a href="/upload" className="ml-auto whitespace-nowrap rounded bg-black/70 px-2 py-2 sm:px-3">投稿照片</a>
           {focusedPhoto && (
             <button type="button" className="rounded bg-black/70 px-3 py-2" onClick={() => focusPhoto(null)}>
@@ -272,52 +252,8 @@ const UI: React.FC<{ touchDevice: boolean }> = ({ touchDevice }) => {
           </div>
         </div>
 
-        {/* BOTTOM UI: Wish Input (Centered) */}
-        <div id="scene-wish-form"
-          className={`scene-wish relative mb-16 flex w-full items-end justify-center sm:mb-0 ${wishOpen ? "scene-wish-open" : ""}`}>
-          <div
-            className={`transition-all duration-1000 transform ${
-              isTreeReady && !isRideMode
-                ? "opacity-100 translate-y-0"
-                : "opacity-0 translate-y-10 pointer-events-none"
-            }`}
-          >
-            <form
-              onSubmit={handleSendWish}
-              className="flex items-center rounded-full px-6 py-3 border backdrop-blur-md pointer-events-auto group animate-breathe-glow"
-            >
-              <div className="absolute inset-0 rounded-full bg-gradient-to-r from-[#ffd700]/5 via-white/10 to-[#ffd700]/5 opacity-50 pointer-events-none" />
-
-              <input
-                type="text"
-                aria-label="愿望"
-                value={wishText}
-                onChange={(e) => setWishText(e.target.value)}
-                placeholder={copy.wishPlaceholder}
-                maxLength={200}
-                style={{ fontFamily: "'Space Mono', monospace" }}
-                className="relative z-10 w-48 bg-transparent border-none outline-none text-white text-xs placeholder:text-white/40 tracking-wider"
-              />
-
-              <button
-                type="submit"
-                disabled={!wishText.trim() || isFlyingWish}
-                style={{ fontFamily: "'Space Mono', monospace" }}
-                className={`
-                            relative z-10 ml-4 text-[10px] font-bold tracking-widest uppercase transition-all duration-300
-                            ${
-                              !wishText.trim() || isFlyingWish
-                                ? "text-white/20 cursor-not-allowed"
-                                : "text-white hover:text-[#ffd700] hover:scale-110 cursor-pointer shadow-black/0 drop-shadow-[0_0_8px_rgba(255,215,0,0.5)]"
-                            }
-                        `}
-              >
-                {isFlyingWish ? "..." : copy.send}
-              </button>
-            </form>
-          </div>
-        </div>
-
+        <WishExperience visible={!isRideMode} canPublish={isTreeReady && !isRideMode}
+          flying={isFlyingWish} compact={touchDevice} onPublished={triggerWish} />
       </div>
     </>
   );

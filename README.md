@@ -59,14 +59,28 @@ npm run album
 
 Vite forwards `/api/album` requests from port `5186` to the backend on port `5187`. A fresh album starts empty. Submit a test photo at `/upload`, then sign in at `/admin` with the configured password. Check **Include in next publication** (`纳入下次发布`), click **Publish album** (`发布相册`), and reload `/` to see the photo on the tree. Publishing makes the selected photos visible to site visitors.
 
+### Try the wish wall
+
+The same Node.js service stores shared wishes. Submit a wish on the homepage, then open the wish wall in another browser to see it. New wishes also appear as scrolling messages, which visitors can toggle on the page. Sign in at `/admin` and open wish management to hide, restore, or permanently delete a wish. The public wall and scrolling messages refresh about every five seconds.
+
+Run `node --test server/wishes.test.mjs` to verify the API, SQLite persistence, and administrator permissions against an isolated temporary database.
+
 ## Deploy on Ubuntu
 
 1. Run `npm ci` and `npm run build`. Serve `dist/` through Nginx. Configure fallback to `index.html` for routes such as `/admin` and `/upload`.
 2. Run `node server/album.mjs` under systemd using a dedicated service account. Set `ALBUM_ADMIN_PASSWORD` in a protected environment file and give the service account write access to the directory specified by `ALBUM_DATA_DIR`, such as `/var/lib/christmas-tree`.
-3. Proxy `/api/album` to `http://127.0.0.1:5187` and set `client_max_body_size 2m` in the album API location to accommodate the Base64-encoded photo uploads. Enable HTTPS so browsers can request camera access and visitors can submit photos securely.
+3. Proxy `/api/album` and `/api/wishes` to `http://127.0.0.1:5187`, preserving the request paths. Set `client_max_body_size 2m` in the album API location for Base64-encoded photo uploads. Enable HTTPS so browsers can request camera access and visitors can submit content securely.
 4. Keep the SQLite data directory separate from application releases. Use SQLite's online backup mechanism, or stop the album service before copying its database.
 
-The shared album needs the Node.js backend wherever the site is hosted. GitHub Pages can serve static files only. Wish animations run in the browser. Saving wish text requires the inherited Netlify Function and a separate Neon database configuration.
+For an existing deployment, add the Nginx location below, run `sudo nginx -t`, and reload Nginx. Restart the existing Node.js service to create the wish tables in the existing SQLite database. Verify that the site's `/api/wishes` returns JSON with an `items` array.
+
+```nginx
+location /api/wishes {
+    proxy_pass http://127.0.0.1:5187;
+}
+```
+
+The shared album and wishes require the Node.js backend. GitHub Pages can host the static frontend.
 
 ## Credits and license
 

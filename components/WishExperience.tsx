@@ -71,11 +71,10 @@ function WishForm({ expanded, canPublish, flying, onPublished }: {
   );
 }
 
-export default memo(function WishExperience({ visible, canPublish, flying, compact, onPublished }: {
+export default memo(function WishExperience({ visible, canPublish, flying, onPublished }: {
   visible: boolean;
   canPublish: boolean;
   flying: boolean;
-  compact: boolean;
   onPublished: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -90,8 +89,8 @@ export default memo(function WishExperience({ visible, canPublish, flying, compa
 
   return (
     <>
-      {visible && danmaku && <WishDanmaku items={feed.recent} compact={compact} />}
       <section className="wish-experience" hidden={!visible} aria-label="圣诞许愿" onKeyDown={keepArrowKeys}>
+        {visible && danmaku && <WishDanmaku items={feed.pool} published={feed.published} />}
         <WishForm expanded={formOpen} canPublish={canPublish} flying={flying} onPublished={(wish) => {
           feed.addPublished(wish);
           onPublished();

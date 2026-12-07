@@ -61,7 +61,7 @@ Vite forwards `/api/album` requests from port `5186` to the backend on port `518
 
 ### Try the wish wall
 
-The same Node.js service stores shared wishes. Submit a wish on the homepage, then open the wish wall in another browser to see it. New wishes also appear as scrolling messages, which visitors can toggle on the page. Sign in at `/admin` and open wish management to hide, restore, or permanently delete a wish. The public wall and scrolling messages refresh about every five seconds.
+The same Node.js service stores shared wishes. Submit a wish on the homepage, then open the wish wall in another browser to see it. Each new wish appears immediately in the sender's live chat at the bottom left, then joins the randomized rotation of all public wishes. Desktop shows up to eight messages, and visitors can turn the chat off on the page. Sign in at `/admin` and open wish management to hide, restore, or permanently delete a wish. The public wall and chat refresh about every five seconds.
 
 Run `node --test server/wishes.test.mjs` to verify the API, SQLite persistence, and administrator permissions against an isolated temporary database.
 

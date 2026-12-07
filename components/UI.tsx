@@ -253,7 +253,7 @@ const UI: React.FC<{ touchDevice: boolean }> = ({ touchDevice }) => {
         </div>
 
         <WishExperience visible={!isRideMode} canPublish={isTreeReady && !isRideMode}
-          flying={isFlyingWish} compact={touchDevice} onPublished={triggerWish} />
+          flying={isFlyingWish} onPublished={triggerWish} />
       </div>
     </>
   );

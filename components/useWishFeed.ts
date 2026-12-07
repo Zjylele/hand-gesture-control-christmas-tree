@@ -7,29 +7,51 @@ interface Wall {
 }
 
 export function useWishFeed(showWall: boolean, showDanmaku: boolean) {
-  const [recent, setRecent] = useState<Wish[]>([]);
+  const [pool, setPool] = useState<Wish[] | null>(null);
+  const [published, setPublished] = useState<Wish | null>(null);
   const [wall, setWall] = useState<Wall | null>(null);
   const [pages, setPages] = useState(1);
   const [error, setError] = useState("");
   const [refreshKey, refresh] = useReducer((key: number) => key + 1, 0);
   const currentWall = useRef<Wall | null>(null);
+  const poolRevision = useRef<number | null>(null);
+  const playbackEnabled = useRef(showDanmaku);
+  const request = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    if (!showWall && !showDanmaku) {
-      setRecent([]);
-      return;
+    playbackEnabled.current = showDanmaku;
+    if (!showDanmaku) {
+      poolRevision.current = null;
+      setPool(null);
+      setPublished(null);
     }
+    if (!showWall && !showDanmaku) return;
     const controller = new AbortController();
+    request.current = controller;
     const { signal } = controller;
     let timer: ReturnType<typeof setTimeout>;
 
-    async function sync() {
+    async function syncPool() {
+      try {
+        const cursor = poolRevision.current === null ? "" : "?revision=" + poolRevision.current;
+        const snapshot = await wishRequest<{ revision: number; items: Wish[] | null }>("/playback" + cursor, { signal });
+        if (signal.aborted) return;
+        poolRevision.current = snapshot.revision;
+        if (snapshot.items) setPool(snapshot.items);
+      } catch {
+        if (!signal.aborted) {
+          poolRevision.current = null;
+          setPool(null);
+        }
+      }
+    }
+
+    async function syncWall() {
       try {
         const first = await wishRequest<WishPage>("", { signal });
         if (signal.aborted) return;
-        setRecent(first.items);
 
-        if (showWall && (currentWall.current?.page.revision !== first.revision || currentWall.current.pages !== pages)) {
+        if (currentWall.current?.page.revision !== first.revision || currentWall.current.pages !== pages) {
           const items = [...first.items];
           let nextBefore = first.nextBefore;
           for (let index = 1; index < pages && nextBefore !== null; index++) {
@@ -47,12 +69,14 @@ export function useWishFeed(showWall: boolean, showDanmaku: boolean) {
         setError("");
       } catch (cause) {
         if (!signal.aborted) {
-          setRecent([]);
           setError(cause instanceof Error ? cause.message : "愿望加载失败");
         }
-      } finally {
-        if (!signal.aborted) timer = setTimeout(sync, 5000);
       }
+    }
+
+    async function sync() {
+      await Promise.all([showDanmaku && syncPool(), showWall && syncWall()]);
+      if (!signal.aborted) timer = setTimeout(sync, 5000);
     }
 
     void sync();
@@ -63,7 +87,12 @@ export function useWishFeed(showWall: boolean, showDanmaku: boolean) {
   }, [showWall, showDanmaku, pages, refreshKey]);
 
   function addPublished(wish: Wish) {
-    setRecent((items) => [wish, ...items.filter((item) => item.id !== wish.id)].sort((a, b) => b.id - a.id).slice(0, 30));
+    request.current?.abort();
+    if (playbackEnabled.current) {
+      setPool((items) => [wish, ...(items ?? []).filter((item) => item.id !== wish.id)]);
+      setPublished(wish);
+      poolRevision.current = null;
+    }
     refresh();
   }
 
@@ -75,7 +104,7 @@ export function useWishFeed(showWall: boolean, showDanmaku: boolean) {
   }
 
   return {
-    recent, wall: wall?.page, error, loadingMore: !!wall && wall.pages < pages && !error,
+    pool, published, wall: wall?.page, error, loadingMore: !!wall && wall.pages < pages && !error,
     addPublished, resetWall, refresh, loadMore: () => setPages((count) => count + 1),
   };
 }

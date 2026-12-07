@@ -1,0 +1,115 @@
+.wish-experience:not([hidden]) {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: min(100%, 412px);
+  margin: 0 auto 3.25rem;
+  color: #ffeedb;
+  font: 13px/1.4 system-ui, sans-serif;
+}
+.wish-experience button, .wish-wall button {
+  padding: 6px 11px;
+  border: 1px solid #e4ae6955;
+  border-radius: 8px;
+  background: #291b16ee;
+  color: #ffeedb;
+}
+.wish-experience button:hover:not(:disabled), .wish-wall button:hover:not(:disabled) { background: #503222; }
+.wish-experience button:disabled, .wish-wall button:disabled { opacity: .46; }
+.wish-experience :focus-visible, .wish-wall :focus-visible { outline: 2px solid #ffce8b; outline-offset: 2px; }
+.wish-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; pointer-events: auto; }
+.wish-controls [role=switch][aria-checked=true] { border-color: #ffce8ba8; }
+.wish-composer:not([hidden]) {
+  display: grid;
+  gap: 7px;
+  width: 100%;
+  padding: 9px;
+  border: 1px solid #e4ae6966;
+  border-radius: 12px;
+  background: #20140feb;
+  pointer-events: auto;
+}
+.wish-composer-fields, .wish-composer-identity { display: flex; align-items: center; gap: 7px; }
+.wish-composer-fields button { flex: none; color: #ffd196; }
+.wish-composer input, .wish-composer select {
+  min-width: 0;
+  padding: 6px 7px;
+  border: 1px solid #9f765577;
+  border-radius: 7px;
+  background: #120c0a;
+  color: #fff1e4;
+}
+.wish-composer input { flex: 1; }
+.wish-composer-identity span { margin-left: auto; color: #e3c7ad; font-size: 11px; }
+.wish-controls .wish-compose-toggle { display: none; }
+.wish-error { color: #ffc1b4; }
+.wish-danmaku {
+  position: absolute;
+  inset: clamp(108px, 21dvh, 200px) 0 auto;
+  height: 100px;
+  overflow: hidden;
+  container-type: inline-size;
+  pointer-events: none;
+  user-select: none;
+}
+.wish-danmaku-message {
+  position: absolute;
+  left: 100%;
+  max-width: min(78cqw, 34rem);
+  overflow: hidden;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #2b1b16bb;
+  color: #fff5e9;
+  font: 13px/1.4 system-ui, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: wish-slide linear both;
+}
+.wish-danmaku-message b { margin-right: 4px; color: #ffd596; }
+@keyframes wish-slide {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(-100cqw - 100%)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wish-danmaku-message { left: 1rem; animation-name: wish-fade; }
+  @keyframes wish-fade {
+    from, to { opacity: 0; }
+    10%, 90% { opacity: 1; }
+  }
+}
+.wish-wall {
+  position: fixed;
+  inset: 0;
+  width: min(33rem, calc(100% - 2rem));
+  max-height: min(75dvh, 42rem);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #b98357;
+  border-radius: 14px;
+  background: #241712;
+  color: #fff0df;
+  color-scheme: dark;
+  font: 14px/1.5 system-ui, sans-serif;
+  pointer-events: auto;
+}
+.wish-wall[open] { display: flex; flex-direction: column; }
+.wish-wall::backdrop { background: #100a08b0; }
+.wish-wall header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid #b9835755; }
+.wish-wall h2 { font-size: 20px; font-weight: 700; }
+.wish-wall-content { overflow: auto; overscroll-behavior: contain; padding: 12px 16px 16px; }
+.wish-list { display: grid; gap: 10px; }
+.wish-list:not(:empty) { margin-bottom: 12px; }
+.wish-list li { padding: 10px 12px; border-radius: 8px; background: #130d0a88; }
+.wish-list li p { margin-top: 5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wish-byline { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; overflow-wrap: anywhere; }
+.wish-byline time { color: #dbbaaa; font-size: 12px; }
+.wish-admin-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.wish-admin-actions { margin-top: 8px; }
+
+@media (pointer: coarse) and (orientation: landscape) {
+  .wish-controls .wish-compose-toggle { display: inline-block; }
+  .wish-composer:not([hidden]):not(.wish-composer-open) { display: none; }
+  .wish-danmaku { top: max(70px, 22dvh); }
+}

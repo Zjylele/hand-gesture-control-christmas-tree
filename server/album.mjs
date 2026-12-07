@@ -3,6 +3,7 @@ import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { createWishHandler } from "./wishes.mjs";
 
 const defaultCapacity = 120;
 const password = process.env.ALBUM_ADMIN_PASSWORD;
@@ -37,14 +38,14 @@ const draftSettings = () => JSON.parse(query("SELECT value FROM draft WHERE id=1
 const thumb = (id) => `/api/album/photos/${id}/thumb`;
 const rows = (records) => records.map(({ id, published }) => ({ id, published: Boolean(published), url: thumb(id) }));
 
-async function body(request) {
+async function body(request, { limit = 1_400_000, tooLarge = "上传文件过大" } = {}) {
   const chunks = [];
   let length = 0;
   for await (const chunk of request) {
     length += chunk.length;
     // Base64 of thumb 120KB + full 800KB is about 1.23MB; keep headroom for the JSON wrapper.
     // Presets: utils/photoUpload.ts albumThumbEncode / albumFullEncode.
-    if (length > 1_400_000) throw fail(413, "上传文件过大");
+    if (length > limit) throw fail(413, tooLarge);
     chunks.push(chunk);
   }
   try { return JSON.parse(Buffer.concat(chunks).toString()); }
@@ -123,8 +124,12 @@ function insert(owner, preview, full, admin) {
   }
 }
 
+const handleWish = createWishHandler(db, { body, fail });
+
 createServer(async (req, res) => {
-  const path = new URL(req.url, "http://localhost").pathname;
+  const url = new URL(req.url, "http://localhost");
+  const path = url.pathname;
+  const wishRoute = path === "/api/wishes" || path.startsWith("/api/wishes/");
   const method = req.method;
   const secret = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1] ?? "";
   const admin = timingSafeEqual(hash(secret), hash(password));
@@ -135,6 +140,7 @@ createServer(async (req, res) => {
     res.end(JSON.stringify(value));
   };
   try {
+    if (wishRoute) return await handleWish(req, url, { admin, json });
     if (method === "GET" && path === "/api/album") return json({ photos: rows(list("WHERE published=1")), settings: settings() });
     const photo = path.match(/^\/api\/album\/photos\/([0-9a-f-]+)\/(thumb|full)$/);
     if (method === "GET" && photo) {
@@ -223,6 +229,7 @@ createServer(async (req, res) => {
     throw fail(404, "接口不存在");
   } catch (error) {
     if (!error.status) console.error(error);
-    if (!res.headersSent) json({ error: error.status ? error.message : "服务器暂时无法保存相册" }, error.status || 500);
+    const message = wishRoute ? "愿望服务暂不可用" : "服务器暂时无法保存相册";
+    if (!res.headersSent) json({ error: error.status ? error.message : message }, error.status || 500);
   }
 }).listen(Number(process.env.ALBUM_PORT || 5187), "127.0.0.1");

@@ -59,14 +59,28 @@ npm run album
 
 Vite 会将 `5186` 端口上的 `/api/album` 请求转发到 `5187` 端口的相册后端。新相册默认为空。在 `/upload` 投稿一张测试照片，用配置的密码登录 `/admin`，勾选「纳入下次发布」并点击「发布相册」。重新打开首页即可看到照片。发布后，所选照片对网站访客可见。
 
+### 试用愿望墙
+
+共享愿望使用同一个 Node.js 服务。在首页发布匿名或署名愿望后，用另一个浏览器打开「愿望墙」即可看到记录。新愿望会作为弹幕经过圣诞树页面，可以在页面上切换弹幕开关。登录 `/admin` 后进入「愿望管理」，可隐藏、恢复显示或永久删除愿望。愿望墙和弹幕约每 5 秒同步一次。
+
+运行 `node --test server/wishes.test.mjs` 可验证愿望接口、SQLite 持久化和管理员权限。测试使用独立的临时数据库。
+
 ## 部署到 Ubuntu
 
 1. 执行 `npm ci` 和 `npm run build`，通过 Nginx 提供 `dist/` 中的静态文件。让 `/admin`、`/upload` 等前端路由回退到 `index.html`。
 2. 用独立的服务账号通过 systemd 运行 `node server/album.mjs`。在受保护的环境文件中设置 `ALBUM_ADMIN_PASSWORD`，并让服务账号能够写入 `ALBUM_DATA_DIR` 指定的目录，例如 `/var/lib/christmas-tree`。
-3. 将 `/api/album` 反向代理至 `http://127.0.0.1:5187`，并在相册 API 的 `location` 中配置 `client_max_body_size 2m`，以容纳 Base64 编码后的图片上传请求。配置 HTTPS，以便浏览器请求摄像头权限和安全提交照片。
+3. 将 `/api/album` 和 `/api/wishes` 反向代理至 `http://127.0.0.1:5187`，保留原始请求路径。在相册 API 的 `location` 中配置 `client_max_body_size 2m`，以容纳 Base64 编码后的图片上传请求。配置 HTTPS，以便浏览器请求摄像头权限和安全提交内容。
 4. SQLite 数据目录与网页部署目录分开。备份时使用 SQLite 在线备份，或先停止相册服务再复制数据库。
 
-共享相册需要运行 Node.js 后端。GitHub Pages 只能托管静态文件。许愿动画在浏览器内运行，保存许愿文字则需要单独配置原项目的 Netlify Function 和 Neon 数据库。
+升级已有部署时，增加下面的 Nginx 路由，执行 `sudo nginx -t` 并重新加载 Nginx。重启现有 Node.js 服务后，它会在现有的 SQLite 数据库中创建愿望表。访问站点的 `/api/wishes` 应返回包含 `items` 的 JSON。
+
+```nginx
+location /api/wishes {
+    proxy_pass http://127.0.0.1:5187;
+}
+```
+
+共享相册和愿望需要运行 Node.js 后端。GitHub Pages 可以托管前端静态文件。
 
 ## 致谢与许可证
 

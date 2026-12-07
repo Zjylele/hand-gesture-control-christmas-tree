@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import "./AlbumManagement.css";
+import WishManagement from "./WishManagement";
 import { albumFullEncode, albumThumbEncode, encodeAlbumVariant, loadImageSource } from "../utils/photoUpload";
 
 export interface AlbumSettings {
@@ -66,6 +67,8 @@ export default function AlbumManagement({ adminPage }: { adminPage: boolean }) {
   const [capacityInput, setCapacityInput] = useState("");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const [wishPanel, setWishPanel] = useState(false);
+  const showWishes = adminPage && !!album?.admin && wishPanel;
 
   useEffect(() => {
     if (adminPage) return;
@@ -114,8 +117,8 @@ export default function AlbumManagement({ adminPage }: { adminPage: boolean }) {
         <div className="album-width album-header-inner">
           <div>
             <a href="/" className="album-back">← 返回圣诞树</a>
-            <h1>{adminPage ? "相册管理" : "上传照片"}</h1>
-            {album && <p className="album-summary">
+            <h1>{showWishes ? "愿望管理" : adminPage ? "相册管理" : "上传照片"}</h1>
+            {album && !showWishes && <p className="album-summary">
               已发布 {album.photos.filter((photo) => photo.published).length} 张
               <span aria-hidden="true"> · </span>
               待发布 {album.photos.filter((photo) => !photo.published).length} 张
@@ -123,7 +126,12 @@ export default function AlbumManagement({ adminPage }: { adminPage: boolean }) {
               {album.admin ? "全相册剩余" : "你还可以上传"} {album.remaining} 张
             </p>}
           </div>
-          {album?.admin && <div className="album-actions">
+          {adminPage && album?.admin && <div className="album-actions" aria-label="管理入口">
+            <button type="button" disabled={busy} onClick={() => setWishPanel(!wishPanel)}>
+              {showWishes ? "相册管理" : "愿望管理"}
+            </button>
+          </div>}
+          {album?.admin && !showWishes && <div className="album-actions">
           {<button disabled={busy} onClick={() => void run(async () => {
             await albumRequest("/draft", token, { method: "POST", body: JSON.stringify({ ...album.settings, ids: selected }) });
             setStatus("已保存展示设置草稿");
@@ -136,7 +144,7 @@ export default function AlbumManagement({ adminPage }: { adminPage: boolean }) {
           </div>}
         </div>
       </header>
-      <main className="album-width album-content">
+      {showWishes ? <WishManagement token={token} /> : <main className="album-width album-content">
         {!album ? adminPage ? <form className="album-panel album-login" onSubmit={(event) => {
           event.preventDefault();
           void run(async () => {
@@ -288,7 +296,7 @@ export default function AlbumManagement({ adminPage }: { adminPage: boolean }) {
         <p className={busy || status ? "album-status album-status-visible" : "album-status"} role="status">
           {busy ? "处理中…" : status}
         </p>
-      </main>
+      </main>}
     </div>
   );
 }

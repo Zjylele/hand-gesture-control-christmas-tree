@@ -1,33 +1,33 @@
-const SESSION_KEY = 'wish_session_id';
+export interface Wish {
+  id: number;
+  text: string;
+  name: string | null;
+  createdAt: string;
+}
 
-const getSessionId = (): string => {
-  if (typeof window === 'undefined') return 'unknown';
-  const existing = window.localStorage.getItem(SESSION_KEY);
-  if (existing) return existing;
-  const generated = typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `session_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-  window.localStorage.setItem(SESSION_KEY, generated);
-  return generated;
-};
+export interface ManagedWish extends Wish {
+  visible: boolean;
+}
 
-export const saveWish = async (wishText: string): Promise<void> => {
-  try {
-    const res = await fetch('/.netlify/functions/save-wish', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        wish_text: wishText,
-        session_id: getSessionId(),
-        is_public: false,
-      }),
-    });
+export interface WishPage<T extends Wish = Wish> {
+  items: T[];
+  nextBefore: number | null;
+  revision: number;
+}
 
-    if (!res.ok) {
-      const text = await res.text();
-      console.warn('Failed to save wish', res.status, text);
-    }
-  } catch (err) {
-    console.warn('Failed to save wish', err);
-  }
-};
+export async function wishRequest<T>(path = "", options: RequestInit = {}, token = ""): Promise<T> {
+  const response = await fetch("/api/wishes" + path, {
+    ...options,
+    headers: {
+      ...(token ? { Authorization: "Bearer " + token } : {}),
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+    },
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw new Error(data?.error ?? "愿望服务暂不可用");
+  return data;
+}
+
+export const wishDate = new Intl.DateTimeFormat("zh-CN", {
+  year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
+});
